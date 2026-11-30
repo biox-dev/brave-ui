@@ -8,11 +8,12 @@ import {
 	ReloadOutlined,
 	StopOutlined,
 } from "@ant-design/icons";
-import { Button, Empty, Spin, Tag, Tooltip } from "antd";
+import { Button, Empty, Progress, Spin, Tag, Tooltip } from "antd";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { formatRelativeTime } from "@/utils/time";
+import "./plan-detail-panel.css";
 
 /** 后端「计划节点状态变化」事件的组件类目 / 方法名（与 agentservice.PlanRealtimeCategory 一致）。 */
 const PLAN_REALTIME_CATEGORY = "agent-plan-progress";
@@ -41,6 +42,7 @@ interface PlanDetailPanelProps {
  */
 const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 	const { locale } = useI18n();
+	const zh = locale !== "en_US";
 	const [plan, setPlan] = useState<AgentPlan>();
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(false);
@@ -92,11 +94,12 @@ const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 		return () => unregister(PLAN_REALTIME_CATEGORY, planId, instance);
 	}, [planId, load, register, unregister]);
 
-	// 完成进度：标题栏展示「completed / total」。
+	// 完成进度：标题栏展示进度条 +「completed / total」。
 	const progress = useMemo(() => {
 		const items = plan?.items ?? [];
 		const done = items.filter((item) => item.status === "completed").length;
-		return { done, total: items.length };
+		const total = items.length;
+		return { done, total, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
 	}, [plan?.items]);
 
 	// 按 parent_id 组织成缩进树：根节点为 parent_id 缺失或指向不存在的节点。
@@ -106,7 +109,7 @@ const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 		return (
 			<Empty
 				image={Empty.PRESENTED_IMAGE_SIMPLE}
-				description={locale === "en_US" ? "No plan selected" : "未选择计划"}
+				description={zh ? "未选择计划" : "No plan selected"}
 			/>
 		);
 	}
@@ -114,20 +117,29 @@ const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 	return (
 		<div className="plan-detail-panel">
 			<div className="plan-detail-header">
-				<span className="plan-detail-title">
-					<BranchesOutlined />
-					{plan?.title || planId}
-					{rows.length > 0 && (
-						<span className="plan-detail-count">
-							{progress.done}/{progress.total}
+				<div className="plan-detail-heading">
+					<span className="plan-detail-title">
+						<BranchesOutlined />
+						<Tooltip title={plan?.title || planId}>
+							<span className="plan-detail-name">{plan?.title || planId}</span>
+						</Tooltip>
+					</span>
+					{rows.length > 0 ? (
+						<div className="plan-detail-progress">
+							<Progress percent={progress.percent} showInfo={false} size="small" />
+							<span className="plan-detail-progress-text">
+								{progress.done}/{progress.total} · {progress.percent}%
+							</span>
+						</div>
+					) : null}
+				</div>
+				<div className="plan-detail-actions">
+					{plan?.updated_at ? (
+						<span className="plan-detail-time">
+							{formatRelativeTime(plan.updated_at, locale)}
 						</span>
-					)}
-				</span>
-				<span className="plan-detail-actions">
-					{plan?.updated_at && (
-						<span className="plan-detail-time">{formatRelativeTime(plan.updated_at, locale)}</span>
-					)}
-					<Tooltip title={locale === "en_US" ? "Refresh" : "刷新"}>
+					) : null}
+					<Tooltip title={zh ? "刷新" : "Refresh"}>
 						<Button
 							type="text"
 							size="small"
@@ -137,33 +149,26 @@ const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 						/>
 					</Tooltip>
 					{onClose ? (
-						<Button
-							type="text"
-							size="small"
-							icon={<CloseOutlined />}
-							title={locale === "en_US" ? "Close" : "关闭"}
-							onClick={onClose}
-						/>
+						<Tooltip title={zh ? "关闭" : "Close"}>
+							<Button type="text" size="small" icon={<CloseOutlined />} onClick={onClose} />
+						</Tooltip>
 					) : null}
-				</span>
+				</div>
 			</div>
 
-			{plan?.goal ? <div className="plan-detail-goal">{plan.goal}</div> : null}
+			{plan?.goal ? (
+				<div className="plan-detail-goal">
+					<span className="plan-detail-goal-label">{zh ? "目标" : "Goal"}</span>
+					<span className="plan-detail-goal-text">{plan.goal}</span>
+				</div>
+			) : null}
 
 			{loading && !plan ? (
 				<Spin size="small" />
 			) : rows.length === 0 ? (
 				<Empty
 					image={Empty.PRESENTED_IMAGE_SIMPLE}
-					description={
-						error
-							? locale === "en_US"
-								? "Failed to load plan"
-								: "计划加载失败"
-							: locale === "en_US"
-								? "No item"
-								: "暂无节点"
-					}
+					description={error ? (zh ? "计划加载失败" : "Failed to load plan") : zh ? "暂无节点" : "No item"}
 				/>
 			) : (
 				<div className="plan-detail-tree">
@@ -171,11 +176,23 @@ const PlanDetailPanel: FC<PlanDetailPanelProps> = ({ planId, onClose }) => {
 						<div
 							key={item.id}
 							className={`plan-detail-tree-row plan-status-${item.status ?? "pending"}`}
-							style={{ paddingInlineStart: 8 + depth * 18 }}
+							style={{ paddingInlineStart: 10 + depth * 20 }}
 						>
-							<span className="plan-detail-tree-title">{item.title}</span>
+							<span className="plan-detail-tree-dot" />
+							<span className="plan-detail-tree-text">
+								<span className="plan-detail-tree-title" title={item.title}>
+									{item.title}
+								</span>
+								{item.summary ? (
+									<span className="plan-detail-tree-summary" title={item.summary}>
+										{item.summary}
+									</span>
+								) : null}
+							</span>
 							{item.source && item.source !== "custom" && item.source_id ? (
-								<Tag color="blue">{`${item.source}:${item.source_id}`}</Tag>
+								<Tag color="blue" bordered={false} className="plan-detail-source">
+									{`${item.source}:${item.source_id}`}
+								</Tag>
 							) : null}
 							<PlanStatusTag status={item.status} locale={locale} />
 						</div>

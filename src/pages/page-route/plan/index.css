@@ -1,0 +1,61 @@
+/* Plan detail page (rendered in the layout <Outlet /> main pane). */
+.plan-page {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+	background: var(--sharp-panel-bg, #ffffff);
+}
+
+.plan-page-header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--sharp-divider, #eceff4);
+}
+
+.plan-page-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	font-size: 18px;
+	color: #1677ff;
+	background: rgba(22, 119, 255, 0.1);
+}
+
+.plan-page-heading {
+	min-width: 0;
+}
+
+.plan-page-title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--sharp-text, rgba(0, 0, 0, 0.88));
+}
+
+.plan-page-subtitle {
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-page-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	padding: 16px 20px 24px;
+}
+
+.plan-page-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 240px;
+	padding: 48px 16px;
+}

@@ -1,0 +1,192 @@
+/* Plan detail panel: shared by the /plan/:plan-id page, the plan table expanded
+   row and the session workspace tab. Flat, theme-aware via --sharp-* tokens. */
+.plan-detail-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+
+.plan-detail-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px 16px;
+	flex-wrap: wrap;
+}
+
+.plan-detail-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.plan-detail-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--sharp-text, rgba(0, 0, 0, 0.88));
+}
+
+.plan-detail-title > .anticon {
+	flex: 0 0 auto;
+	font-size: 16px;
+	color: #1677ff;
+}
+
+.plan-detail-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.plan-detail-actions {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	flex: 0 0 auto;
+}
+
+.plan-detail-time {
+	margin-inline-end: 4px;
+	font-size: 12px;
+	white-space: nowrap;
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-detail-actions .ant-btn {
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-detail-actions .ant-btn:hover {
+	color: var(--sharp-text, rgba(0, 0, 0, 0.88));
+}
+
+.plan-detail-progress {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	max-width: 420px;
+}
+
+.plan-detail-progress .ant-progress {
+	flex: 1 1 auto;
+	margin: 0;
+	line-height: 1;
+}
+
+.plan-detail-progress-text {
+	flex: 0 0 auto;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-detail-goal {
+	display: flex;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	border-inline-start: 3px solid #1677ff;
+	background: color-mix(in srgb, var(--sharp-panel-muted, #f8fafc) 88%, transparent);
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+.plan-detail-goal-label {
+	flex: 0 0 auto;
+	font-weight: 600;
+	color: #1677ff;
+}
+
+.plan-detail-goal-text {
+	min-width: 0;
+	word-break: break-word;
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.65));
+}
+
+.plan-detail-tree {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.plan-detail-tree-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-block: 6px;
+	padding-inline-end: 8px;
+	border-radius: 6px;
+	transition: background 0.15s ease;
+}
+
+.plan-detail-tree-row:hover {
+	background: color-mix(in srgb, var(--sharp-panel-muted, #f8fafc) 70%, transparent);
+}
+
+.plan-detail-tree-dot {
+	flex: 0 0 auto;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #bfbfbf;
+}
+
+.plan-status-in_progress .plan-detail-tree-dot {
+	background: #1677ff;
+	box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
+}
+
+.plan-status-completed .plan-detail-tree-dot {
+	background: #52c41a;
+}
+
+.plan-status-skipped .plan-detail-tree-dot {
+	background: #d9d9d9;
+}
+
+.plan-detail-tree-text {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.plan-detail-tree-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	color: var(--sharp-text, rgba(0, 0, 0, 0.88));
+}
+
+.plan-status-completed .plan-detail-tree-title,
+.plan-status-skipped .plan-detail-tree-title {
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-detail-tree-summary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
+}
+
+.plan-detail-source {
+	flex: 0 0 auto;
+	margin-inline-end: 0 !important;
+	font-size: 11px;
+}
+
+.plan-status-tag {
+	flex: 0 0 auto;
+	margin-inline-end: 0 !important;
+}

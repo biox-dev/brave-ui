@@ -196,7 +196,7 @@ if (appType == "index") {
         }, {
             path: "/literature",
             element: <Literature />
-        },  {
+        }, {
             path: "/container-page",
             element: <ContainerPage />
         },
@@ -209,24 +209,31 @@ if (appType == "index") {
             // 白名单与默认视图登记在 src/routes/route-view.ts。
             path: "/analsyis-node-report/:analysisNodeId/:view?",
             element: <AnalysisNodeReport />
-        },{
+        }, {
             path: "/report/:project-report-id",
-            element: <ReportWriting />        },{
+            element: <ReportWriting />
+        }, {
             // 报告正文文件编辑页（output.md）。
             path: "/report-file/:report-id",
             element: <ReportFile />
-        },{
-            // Agent 计划：左侧「计划」面板选中后的深链，刷新后左侧栏据此恢复计划详情。
+        }, {
+            // 项目「计划」只读表格：左侧「Agent 管理 → 计划」菜单入口（/plan），
+            // 展开一行复用 PlanDetailPanel 渲染节点树；与下面的 /plan/:plan-id 深链详情并存。
+            path: "/plan",
+            element: <PlanTablePage />
+        }, {
+            // 计划详情页：左侧「计划」面板选中后的深链，刷新后据此恢复计划详情。
             path: "/plan/:plan-id",
             element: <PlanPage />
-        },{
+        }, {
             path: "/literature-writing/:literature-id",
-            element: <LiteratureWriting />        },
+            element: <LiteratureWriting />
+        },
         // {
         //     path: "/c/:component_type",
         //     element: <ToolsPage />
         // },
-       
+
 
         {
             path: "/c/scripts",
@@ -364,15 +371,15 @@ if (appType == "index") {
         {
             path: "/script/:scriptId",
             element: <Script />
-        }, 
+        },
 
 
-       
+
 
         {
             path: "/:project/single_genome/mutation",
             element: <Mutation />
-        },  {
+        }, {
             path: "/:project/single_genome/assembly",
             element: <Assembly />
         }, {
@@ -397,7 +404,7 @@ if (appType == "index") {
         }, {
             path: "/register",
             element: <Register />
-        }, 
+        },
         {
             path: "/doc",
             element: <Doc />
@@ -517,7 +524,7 @@ if (appType == "index") {
         {
             path: "/script/:scriptId",
             element: <Script />
-        }, 
+        },
         {
             path: "/:project/single_genome/mutation",
             element: <Mutation />
