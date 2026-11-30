@@ -35,6 +35,7 @@ export const ANALYSIS_NODE_REPORT_VIEWS = [
     "createOrUpdateScript",
     "nodeParams",
     "nodeCommand",
+    "nodeScriptFile",
 ] as const;
 
 export type AnalysisNodeReportView = (typeof ANALYSIS_NODE_REPORT_VIEWS)[number];

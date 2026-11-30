@@ -17,6 +17,8 @@ const analysisNodeViewLoaders = {
     nodeRequestParam: () => import("./components/node-request-param"),
     nodeLogs: () => import("./components/node-logs"),
     nodeCommand: () => import("./components/node-command"),
+    // 节点脚本文件（main.sh / main.R / main.py，对应 AnalysisNode.ScriptFile()）查看 / 编辑。
+    nodeScriptFile: () => import("./components/node-script-file"),
     selectFileRole: () => import("./components/select-file-role"),
     createCommandNode: () => import("./components/create-command-node-form"),
 };

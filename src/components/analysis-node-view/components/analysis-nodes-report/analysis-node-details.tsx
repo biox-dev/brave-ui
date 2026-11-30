@@ -248,6 +248,15 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                     // 内联渲染同样没有弹窗壳，关闭动作统一回到结果视图。
                     close: () => setResultView("analysisResultDisplay"),
                 };
+            case "nodeScriptFile":
+                return {
+                    // 节点脚本文件（main.sh / main.R / main.py，对应 AnalysisNode.ScriptFile()）。
+                    view: "nodeScriptFile",
+                    analysis_node_id: nodeId,
+                    node_name: selectedSampleDetail.node?.node_name,
+                    // 与其它内联视图一致：关闭即回到结果视图。
+                    close: () => setResultView("analysisResultDisplay"),
+                };
             default:
                 return {
                     view: "analysisResultDisplay",
@@ -372,6 +381,31 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                         {resultView === "nodeCommand" ? "Result" : "Command"}
                                     </Button>
                                 </Tooltip>
+
+                                {/* 节点脚本文件（main.sh / main.R / main.py）视图：与 Command 一样在底部 ViewResolver 内联切换。
+                                    只有命令节点把脚本正文写在自己的 ScriptFile 里；脚本节点的同名文件是指向绑定脚本的软链，
+                                    正文以「Code / Edit Script」为准，不在此处展示。 */}
+                                {selectedSampleDetail.node?.is_command_node && (
+                                    <Tooltip
+                                        title={
+                                            resultView === "nodeScriptFile"
+                                                ? "Back to the result view"
+                                                : "Node script file (main.sh / main.R / main.py)"
+                                        }
+                                    >
+                                        <Button
+                                            size="small"
+                                            color="cyan"
+                                            variant={resultView === "nodeScriptFile" ? "outlined" : "solid"}
+                                            onClick={() => {
+                                                // 不弹窗：直接在底部 ViewResolver 里切换视图。
+                                                toggleResultView("nodeScriptFile");
+                                            }}
+                                        >
+                                            {resultView === "nodeScriptFile" ? "Result" : "Script"}
+                                        </Button>
+                                    </Tooltip>
+                                )}
                                 {/* 命令节点（Agent 创建、无 script）没有脚本可编辑，隐藏编辑入口。 */}
                                 {!selectedSampleDetail.node?.is_command_node && (
                                     <>
