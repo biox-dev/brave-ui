@@ -93,10 +93,23 @@
 .session-resource-list {
   display: flex;
   flex-direction: column;
+  /* 分区高度由 SiderStackLayout 固定：列表占满剩余高度，内容超出时自身滚动
+     （外层 .sider-stack-section-body 是 overflow:hidden，不能依赖它滚动）。 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* 分区标题栏固定高度，不参与列表滚动，也不被长列表压缩。 */
+.session-resource-section > .project-report-panel-header {
+  flex: 0 0 auto;
 }
 
 .session-resource-item {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   min-width: 0;
   padding: 5px 14px;
@@ -166,7 +179,47 @@
 }
 
 .session-resource-item-id {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--sharp-text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+/* 第二行元信息：左侧「更新于 x 分钟前」，右侧资源 ID，弱化显示避免抢标题。 */
+.session-resource-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--sharp-text-soft);
+}
+
+.session-resource-item-time {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.session-resource-item-time-icon {
+  font-size: 11px;
+}
+
+.session-resource-item-time-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.session-resource-item:hover .session-resource-item-meta {
+  color: var(--sharp-text);
 }
 

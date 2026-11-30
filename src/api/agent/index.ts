@@ -439,7 +439,10 @@ export interface AgentSessionResourceItem {
   resource_type: AgentSessionResourceType;
   /** 资源展示名（资源已删除时为空）。 */
   name: string;
+  /** 会话与该资源建立关联的时间（后端按它升序返回）。 */
   created_at: string;
+  /** 资源自身的最后修改时间；资源已删除时回退为关联行更新时间，缺失表示未知。 */
+  updated_at?: string;
 }
 
 // 会话结果按资源类型分组后的结构：每个分组始终是数组（无结果时为空数组）。

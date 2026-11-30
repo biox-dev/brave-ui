@@ -1,6 +1,6 @@
 import { FC, useState } from 'react';
 import { Button, Popconfirm } from 'antd';
-import { DisconnectOutlined, RobotOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, DisconnectOutlined, RobotOutlined } from '@ant-design/icons';
 import {
   unlinkAgentSessionResourceApi,
   type AgentSessionResourceItem,
@@ -10,6 +10,7 @@ import type { AgentRefKind } from '@/components/agent/agent-sender.store';
 import { getGlobalMessage } from '@/hooks/useGlobalMessage';
 import { useInsertAgentRef } from '@/hooks/useInsertAgentRef';
 import { useI18n } from '@/hooks/useI18n';
+import { formatDateTime, formatRelativeTime } from '@/utils/time';
 import {
   getSessionResourceTabKey,
   isSessionResourceOpenable,
@@ -88,6 +89,8 @@ const SessionResourcePanel: FC<SessionResourcePanelProps> = ({
   const askAgentLabel = locale === 'en_US' ? 'Ask Agent' : '询问 Agent';
   const askAgentText =
     locale === 'en_US' ? 'Reference added to Agent input' : '已加入 Agent 输入框引用';
+  // 更新时间文案：优先展示资源自身的最后修改时间，缺失时退回关联创建时间。
+  const updatedLabel = locale === 'en_US' ? 'Updated' : '更新于';
 
   // 取消关联：只删除「会话 ↔ 资源」关联行，资源本身保留；随后刷新共享列表。
   const handleUnlink = async (record: AgentSessionResourceItem) => {
@@ -118,6 +121,7 @@ const SessionResourcePanel: FC<SessionResourcePanelProps> = ({
         const tabKey = getSessionResourceTabKey(record);
         const isActive = Boolean(tabKey) && tabKey === activeTabKey;
         const unlinking = Boolean(record.id) && unlinkingId === record.id;
+        const updatedAt = record.updated_at || record.created_at;
         return (
           <div
             key={record.id || record.resource_id}
@@ -183,7 +187,22 @@ const SessionResourcePanel: FC<SessionResourcePanelProps> = ({
                 />
               </Popconfirm>
             </div>
-            <span className="session-resource-item-id">{record.resource_id}</span>
+            <div className="session-resource-item-meta">
+              <span
+                className="session-resource-item-time"
+                title={
+                  updatedAt ? `${updatedLabel} ${formatDateTime(updatedAt)}` : undefined
+                }
+              >
+                <ClockCircleOutlined className="session-resource-item-time-icon" />
+                <span className="session-resource-item-time-text">
+                  {updatedLabel} {formatRelativeTime(updatedAt, locale)}
+                </span>
+              </span>
+              <span className="session-resource-item-id" title={record.resource_id}>
+                #{record.resource_id}
+              </span>
+            </div>
           </div>
         );
       })}
