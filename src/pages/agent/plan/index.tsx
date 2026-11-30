@@ -7,13 +7,13 @@ import PlanDetailPanel from "@/components/layout-sider/plan/plan-detail-panel";
 import "./index.css";
 
 /**
- * PlanPage —— 「计划详情」页（路由 /plan/:plan-id）。
+ * PlanDetails —— 「计划详情」页（路由 /plan/:plan-id）。
  *
  * 左侧栏 PlanList 选中计划后进入本页：页头给出页面名称，正文复用 PlanDetailPanel
  * 渲染只读节点树（与计划表格展开行、会话右侧工作区共用同一渲染器），
  * 因此刷新 / 分享深链后仍能确认当前计划。
  */
-const PlanPage: FC = () => {
+const PlanDetails: FC = () => {
 	const { "plan-id": planId } = useParams<{ "plan-id": string }>();
 	const { locale } = useI18n();
 	const zh = locale !== "en_US";
@@ -51,4 +51,4 @@ const PlanPage: FC = () => {
 	);
 };
 
-export default PlanPage;
+export default PlanDetails;

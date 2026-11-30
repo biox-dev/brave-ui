@@ -59,7 +59,7 @@ const PipelineComponentsCard = lazy(() => import('@/components/pipeline-componen
 const SoftwareAnalysisEditor = lazy(() => import('@/pages/software-analysis-editor'));
 const AnalysisReport = lazy(() => import('@/pages/page-route/analsyis-report'));
 const ReportWriting = lazy(() => import('@/pages/page-route/report-writing'))
-const PlanPage = lazy(() => import('@/pages/page-route/plan'))
+const PlanDetails = lazy(() => import('@/pages/agent/plan'))
 const ReportFile = lazy(() => import('@/pages/page-route/report-file'));
 const LiteratureWriting = lazy(() => import('@/pages/page-route/literature-writing'));
 const AnalysisNodeReport = lazy(() => import('@/pages/page-route/analysis-node-report'));
@@ -224,7 +224,7 @@ if (appType == "index") {
         }, {
             // 计划详情页：左侧「计划」面板选中后的深链，刷新后据此恢复计划详情。
             path: "/plan/:plan-id",
-            element: <PlanPage />
+            element: <PlanDetails />
         }, {
             path: "/literature-writing/:literature-id",
             element: <LiteratureWriting />
