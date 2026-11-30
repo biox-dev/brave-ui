@@ -180,12 +180,6 @@
 	color: var(--sharp-text-soft, rgba(0, 0, 0, 0.45));
 }
 
-.plan-detail-source {
-	flex: 0 0 auto;
-	margin-inline-end: 0 !important;
-	font-size: 11px;
-}
-
 .plan-status-tag {
 	flex: 0 0 auto;
 	margin-inline-end: 0 !important;

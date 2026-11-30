@@ -98,10 +98,6 @@ export interface ProjectReportFileResponse {
 	content: string;
 }
 
-// PlanSource 标识计划节点的内容来源类型（与后端 agenttypes.PlanSource 一致）。
-// 计划节点只保存 source + source_id，不保存资源详情；详情由 agent 按 ID 查询。
-export type PlanSource = "custom" | "analysis" | "analysis_node" | "script" | "workflow";
-
 // PlanItemStatus 是节点的执行状态（后端 agenttypes.PlanItemStatus）。
 // 状态是 agent 通过 `report_plan_progress` 上报的真实列，与结构列互不覆盖。
 export type PlanItemStatus = "pending" | "in_progress" | "completed" | "skipped";
@@ -116,8 +112,6 @@ export interface PlanItem {
         parent_id: string;
         title: string;
         summary?: string;
-        source: PlanSource;
-        source_id: string;
         sort_order: number;
         /** 执行状态（缺省等价于 pending）。 */
         status?: PlanItemStatus;
@@ -127,7 +121,7 @@ export interface PlanItem {
         note?: string;
 }
 
-// AgentPlan 是 agent 的计划详情：一组按树组织的步骤，节点可引用会话资源 ID。
+// AgentPlan 是 agent 的计划详情：一组按树组织的步骤。
 // 计划头只存标题 / 目标；`items` 由后端从 agent_plan_items 读出后填充（只读投影）。
 export interface AgentPlan {
         id: string;
