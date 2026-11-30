@@ -86,9 +86,9 @@ const normalizePageSize = (value: number | string | undefined, fallback: number)
   return fallback;
 };
 
-/** 节点的人类可读名称：优先 node_name，其次 analysis_node_id，最后回退到 id。 */
+/** 节点的人类可读名称：优先 name，其次 analysis_node_id，最后回退到 id。 */
 const nodeLabel = (node: AnalysisNodeItem) =>
-  node.node_name || node.analysis_node_id || `Node-${node.id}`;
+  node.name || node.analysis_node_id || `Node-${node.id}`;
 
 const fileLabel = (item: AnalysisNodeFileItem) => item.file_name || item.file_id || `File-${item.id}`;
 
@@ -259,7 +259,7 @@ const AnalysisNodeListPanel = ({
   const columns: ColumnsType<AnalysisNodeItem> = [
     {
       title: "Analysis Node",
-      dataIndex: "node_name",
+      dataIndex: "name",
       render: (_: string, record) => (
         <ItemRow
           icon={<ExperimentOutlined className="project-report-item-icon" />}

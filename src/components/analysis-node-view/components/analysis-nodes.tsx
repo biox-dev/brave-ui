@@ -29,7 +29,7 @@ interface AnalysisNode {
     downstream_ids?: string[];
     params?: JsonValue;
     resolved_inputs?: JsonValue;
-    node_name?: string;
+    name?: string;
     resolved_outputs?: JsonValue;
     container_image?: string;
     workspace_dir?: string;
@@ -210,7 +210,7 @@ const AnalysisNodes: FC<any> = ({ analysis_id }) => {
             ellipsis: true,
             render: (_, record) => (
                 <Flex vertical gap={4}>
-                    <Typography.Text strong>{record.node_name}</Typography.Text>
+                    <Typography.Text strong>{record.name}</Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         node_id: {record.node_id}
                     </Typography.Text>
@@ -673,10 +673,10 @@ const AnalysisNodes: FC<any> = ({ analysis_id }) => {
             footer={null}
             destroyOnClose
             width={960}
-            title={`Terminal - ${terminalNode?.node_name || terminalNode?.node_id || ""}`}
+            title={`Terminal - ${terminalNode?.name || terminalNode?.node_id || ""}`}
         >
             {terminalNode && (
-                <AnalysisNodeTerminal id={terminalNode.id} name={terminalNode.node_name} />
+                <AnalysisNodeTerminal id={terminalNode.id} name={terminalNode.name} />
             )}
         </Modal>
 

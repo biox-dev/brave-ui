@@ -2,7 +2,7 @@ import { http } from "@/api/client/http";
 import type { PageRequest, PageResponse } from "@/api/data";
 
 export type EditParamsV2Response = {
-	analysis_name: string;
+	name: string;
 	is_report: boolean;
 	is_cache: boolean;
 	analysis_id: string;
@@ -17,7 +17,7 @@ export type EditParamsV2Response = {
 
 export type EditNodeParamsResponse = {
 	analysis_name: string;
-	node_name: string;
+	name: string;
 	script_id: string;
 	is_report: boolean;
 	is_cache: boolean;
@@ -44,7 +44,7 @@ export interface AnalysisNodeItem {
 	project_id: string;
 	analysis_id: string;
 	node_id: string;
-	node_name: string;
+	name: string;
 	script_id: string;
 	// script_name 由后端按 script_id join pipeline_components 得到（列表接口才返回）。
 	script_name?: string;
@@ -102,7 +102,7 @@ export interface AnalysisItem {
 	project_id: string;
 	analysis_id: string;
 	workflow_id: string;
-	analysis_name: string;
+	name: string;
 	job_status: string;
 	server_status: string;
 	is_report: boolean;

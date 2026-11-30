@@ -87,8 +87,8 @@ const AnalysisNodePage = ({
 			render: (value: string) => <Tag color={statusColor(value)}>{value || "-"}</Tag>,
 		},{
 			title: "Node Name",
-			dataIndex: "node_name",
-			key: "node_name",
+			dataIndex: "name",
+			key: "name",
 			width: 200,
 
 			ellipsis: true,

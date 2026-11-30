@@ -66,7 +66,7 @@ const loadTarget = async (target: EditParamsTarget): Promise<EditParamsData> => 
                 requestParam: resp.data.request_param,
                 // 分析元数据与 request_param 分开传递，保证 request_param 只含分析参数。
                 workflowId: resp.data.workflow_id,
-                nodeName: resp.data.analysis_name,
+                nodeName: resp.data.name,
                 cacheType: resp.data.cache_type,
                 dataMap: { ...resp.data.analysis_result },
                 formJson: resp.data.formJson,
@@ -78,7 +78,7 @@ const loadTarget = async (target: EditParamsTarget): Promise<EditParamsData> => 
             return {
                 requestParam: resp.data.request_param,
                 scriptId: resp.data.script_id,
-                nodeName: resp.data.node_name,
+                nodeName: resp.data.name,
                 cacheType: resp.data.cache_type,
                 formJson: resp.data.formJson,
                 dataMap: resp.data.analysis_result,

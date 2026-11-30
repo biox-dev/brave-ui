@@ -39,9 +39,9 @@ const statusColor = (status: string) => {
   }
 };
 
-/** 分析运行的人类可读名称：优先 analysis_name，其次 analysis_id，最后回退到 id。 */
+/** 分析运行的人类可读名称：优先 name，其次 analysis_id，最后回退到 id。 */
 const analysisDisplayName = (analysis: AnalysisItem) =>
-  analysis.analysis_name || analysis.analysis_id || `Analysis-${analysis.id}`;
+  analysis.name || analysis.analysis_id || `Analysis-${analysis.id}`;
 
 /**
  * 分析运行的「打开方式」统一描述：
@@ -65,7 +65,7 @@ const AnalysisDetailCard = ({ item, locale }: { item: AnalysisItem; locale: stri
       column={1}
       bordered
       items={[
-        { key: "analysis_name", label: "Analysis Name", children: item.analysis_name || item.analysis_id || "-" },
+        { key: "analysis_name", label: "Analysis Name", children: item.name || item.analysis_id || "-" },
         { key: "id", label: "ID", children: item.id || "-" },
         { key: "analysis_id", label: "Analysis ID", children: item.analysis_id || "-" },
         { key: "workflow_id", label: "Workflow ID", children: item.workflow_id || "-" },
@@ -243,8 +243,8 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
     () => [
       {
         title: "Analysis Name",
-        dataIndex: "analysis_name",
-        key: "analysis_name",
+        dataIndex: "name",
+        key: "name",
         ellipsis: { showTitle: false },
         render: (name: string, record) => {
           const title = analysisDisplayName(record);

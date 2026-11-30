@@ -40,9 +40,9 @@ const statusColor = (status: string) => {
   }
 };
 
-/** 节点的人类可读名称：优先 node_name，其次 analysis_node_id，最后回退到 id。 */
+/** 节点的人类可读名称：优先 name，其次 analysis_node_id，最后回退到 id。 */
 const nodeDisplayName = (node: AnalysisNodeItem) =>
-  node.node_name || node.analysis_node_id || `Node-${node.id}`;
+  node.name || node.analysis_node_id || `Node-${node.id}`;
 
 /**
  * 分析节点报告页的「打开方式」统一描述：
@@ -69,7 +69,7 @@ const AnalysisNodeDetailCard = ({ item, locale }: { item: AnalysisNodeItem; loca
       column={1}
       bordered
       items={[
-        { key: "node_name", label: "Node Name", children: item.node_name || item.analysis_node_id || "-" },
+        { key: "name", label: "Node Name", children: item.name || item.analysis_node_id || "-" },
         { key: "id", label: "ID", children: item.id || "-" },
         { key: "analysis_node_id", label: "Analysis Node ID", children: item.analysis_node_id || "-" },
         { key: "node_id", label: "Node ID", children: item.node_id || "-" },
@@ -289,8 +289,8 @@ const AnalysisResultList: FC<AnalysisResultListProps> = ({ title, onOk, onCancel
     () => [
       {
         title: "Node Name",
-        dataIndex: "node_name",
-        key: "node_name",
+        dataIndex: "name",
+        key: "name",
         ellipsis: { showTitle: false },
         render: (name: string, record) => {
           const title = nodeDisplayName(record);

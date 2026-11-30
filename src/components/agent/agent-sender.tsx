@@ -207,7 +207,7 @@ const AgentSender: FC<AgentSenderProps> = ({
         ...picked.nodes.map((node) => ({
           kind: "analysis_node" as const,
           value: String(node.id),
-          label: node.node_name || node.analysis_node_id || `AnalysisNode-${node.id}`,
+          label: node.name || node.analysis_node_id || `AnalysisNode-${node.id}`,
         })),
         ...picked.files.map((file) => ({
           kind: "file" as const,
@@ -271,7 +271,7 @@ const AgentSender: FC<AgentSenderProps> = ({
             return {
               kind: "analysis" as const,
               value: analysisId,
-              label: analysis?.analysis_name || analysis?.analysis_id || `Analysis-${analysisId}`,
+              label: analysis?.name || analysis?.analysis_id || `Analysis-${analysisId}`,
             };
           })
           .filter((item) => item.value)

@@ -103,8 +103,8 @@ const AnalysisPage = ({
 			render: (value: string) => <Tag color={statusColor(value)}>{value || "-"}</Tag>,
 		}, {
 			title: "Analysis Name",
-			dataIndex: "analysis_name",
-			key: "analysis_name",
+			dataIndex: "name",
+			key: "name",
 			width: 200,
 
 			ellipsis: true,

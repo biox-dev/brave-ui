@@ -30,7 +30,7 @@ type AnalysisNodeSample = {
 
     result?: NodeResultAsset;
     node?: any;
-    node_name?: string;
+    name?: string;
     server_status: string;
 };
 
@@ -107,7 +107,7 @@ const buildReportTreeData = (groups: AnalysisNodeGroup[]): ReportTreeNode[] => {
             htmls: assets.htmls,
             children: samples.map((sample) => ({
                 key: makeSampleKey(String(sample.id)),
-                title: sample.node_name || sample.analysis_node_id,
+                title: sample.name || sample.analysis_node_id,
                 nodeType: "sample",
                 scriptId: item.script_id,
                 sampleId: String(sample.id),

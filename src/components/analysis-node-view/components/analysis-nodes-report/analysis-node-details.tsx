@@ -208,7 +208,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     // 会话创建与 WebSocket 连接分开，一个模板可以有多条会话，彼此独立。
     const nodeContainerId = String(selectedSampleDetail.node?.container_id ?? "").trim();
     const nodeTerminalTitle =
-        selectedSampleDetail.node?.node_name ||
+        selectedSampleDetail.node?.name ||
         selectedSampleDetail.node?.node_id ||
         `AnalysisNode-${nodeId}`;
 
@@ -244,7 +244,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                 return {
                     view: "nodeCommand",
                     analysis_node_id: nodeId,
-                    node_name: selectedSampleDetail.node?.node_name,
+                    node_name: selectedSampleDetail.node?.name,
                     // 内联渲染同样没有弹窗壳，关闭动作统一回到结果视图。
                     close: () => setResultView("analysisResultDisplay"),
                 };
@@ -253,7 +253,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                     // 节点脚本文件（main.sh / main.R / main.py，对应 AnalysisNode.ScriptFile()）。
                     view: "nodeScriptFile",
                     analysis_node_id: nodeId,
-                    node_name: selectedSampleDetail.node?.node_name,
+                    node_name: selectedSampleDetail.node?.name,
                     // 与其它内联视图一致：关闭即回到结果视图。
                     close: () => setResultView("analysisResultDisplay"),
                 };
@@ -315,7 +315,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                 onClick={() => {
                                     const ok = insertAgentRef("analysis_node", agentRefNodeId, {
                                         label:
-                                            selectedSampleDetail?.node?.node_name ||
+                                            selectedSampleDetail?.node?.name ||
                                             `AnalysisNode-${agentRefNodeId}`,
                                     });
                                     if (ok) message.success("Reference added to Agent input");
@@ -603,7 +603,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                 invoke.appSessionPage.open(
                                                     {
                                                         analysis_node_id: String(selectedSampleDetail.node?.id ?? ""),
-                                                        analysis_node_name: selectedSampleDetail.node?.node_name,
+                                                        analysis_node_name: selectedSampleDetail.node?.name,
                                                     },
                                                     {
                                                         width: 960,
@@ -702,7 +702,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
 
                                             invoke.nodeResolvedIO.open({ node: selectedSampleDetail.node },
                                                 {
-                                                    title: `IO - ${selectedSampleDetail.node?.node_name}`,
+                                                    title: `IO - ${selectedSampleDetail.node?.name}`,
                                                     width: 800,
                                                     footer: null,
                                                 })
@@ -720,7 +720,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                     }
                                                 },
                                                     {
-                                                        title: `Node Inspect - ${selectedSampleDetail.node?.node_name}`,
+                                                        title: `Node Inspect - ${selectedSampleDetail.node?.name}`,
                                                         width: 800,
                                                         footer: null,
                                                     })
@@ -740,7 +740,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                     }
                                                 },
                                                     {
-                                                        title: `Server Inspect - ${selectedSampleDetail.node?.node_name}`,
+                                                        title: `Server Inspect - ${selectedSampleDetail.node?.name}`,
                                                         width: 800,
                                                         footer: null,
                                                     })
@@ -758,7 +758,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
 
                                                 invoke.nodeError.open({ node: selectedSampleDetail.node },
                                                     {
-                                                        title: `Error - ${selectedSampleDetail.node?.node_name}`,
+                                                        title: `Error - ${selectedSampleDetail.node?.name}`,
                                                         width: 800,
                                                         footer: null,
                                                     })
@@ -771,7 +771,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                         onClick={() => {
                                             invoke.nodeRequestParam.open({ node: selectedSampleDetail.node },
                                                 {
-                                                    title: `Request Param - ${selectedSampleDetail.node?.node_name}`,
+                                                    title: `Request Param - ${selectedSampleDetail.node?.name}`,
                                                     width: 800,
                                                     footer: null,
                                                 })
@@ -799,7 +799,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
 
                                             invoke.nodeLogs.open({ analysis_node_id: selectedSampleDetail.node?.id },
                                                 {
-                                                    title: `Logs - ${selectedSampleDetail.node?.node_name}`,
+                                                    title: `Logs - ${selectedSampleDetail.node?.name}`,
                                                     width: 800,
                                                     footer: null,
                                                 })
@@ -833,12 +833,12 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                 footer={null}
                 destroyOnClose
                 width={960}
-                title={`Terminal - ${selectedSampleDetail.node?.node_name || selectedSampleDetail.node?.node_id || ""}`}
+                title={`Terminal - ${selectedSampleDetail.node?.name || selectedSampleDetail.node?.node_id || ""}`}
             >
                 {terminalOpen && (
                     <AnalysisNodeTerminal
                         id={nodeId}
-                        name={selectedSampleDetail.node?.node_name}
+                        name={selectedSampleDetail.node?.name}
                     />
                 )}
             </Modal>
