@@ -281,6 +281,8 @@ export interface AgentConversationItem {
   has_more?: boolean;
   /** 向上翻页游标：下次请求传 before_seq=next_cursor。 */
   next_cursor?: number;
+  /** 当前会话产出的资源类型（由 Agent 工具在创建成功时写入，UI 手动创建不写入）。 */
+  resources?: AgentSessionResourceType[];
   created_at: string;
   updated_at: string;
 }
@@ -419,10 +421,10 @@ export const unsubscribeAgentSessionApi = (sessionId: string) => {
     { skipGlobalError: true }
   );
 };
-// 会话结果（会话 ↔ 资源的关联）类型。
+// 会话结果（会话产出的资源类型）。
 // analysis 对应 create_analysis_workflow / update_analysis_workflow 创建或修改的分析运行；
 // project_report 对应 create_report / update_report 创建或修改的项目报告；
-// plan 对应 create_plan / update_plan 创建或修改的 agent 计划（项目级，可被多个会话共享）。
+// plan 对应 create_plan / update_plan 创建或修改的 agent 计划。
 export type AgentSessionResourceType =
   | "script"
   | "workflow"
@@ -430,90 +432,6 @@ export type AgentSessionResourceType =
   | "analysis"
   | "project_report"
   | "plan";
-
-// 会话结果项：会话创建 / 修改过的脚本、工作流、分析节点、分析运行、项目报告或计划。
-export interface AgentSessionResourceItem {
-  /** 会话资源关联行 ID（取消关联时使用，不是资源自身 ID）。 */
-  id: string;
-  resource_id: string;
-  resource_type: AgentSessionResourceType;
-  /** 资源展示名（资源已删除时为空）。 */
-  name: string;
-  /** 会话与该资源建立关联的时间（后端按它升序返回）。 */
-  created_at: string;
-  /** 资源自身的最后修改时间；资源已删除时回退为关联行更新时间，缺失表示未知。 */
-  updated_at?: string;
-}
-
-// 会话结果按资源类型分组后的结构：每个分组始终是数组（无结果时为空数组）。
-export type AgentSessionResourceGroups = Record<
-  AgentSessionResourceType,
-  AgentSessionResourceItem[]
->;
-
-// 一次查询某个会话的全部结果（后端按资源类型分组返回）。
-//
-// 会话页右侧的各个分区共用同一份数据，不再按资源类型分别请求。
-export const listAllAgentSessionResourcesApi = (sessionId: string) => {
-  return http.get<{ data: AgentSessionResourceGroups }>("/agent/session/resources/all", {
-    params: { session_id: sessionId },
-  });
-};
-
-// 取消一条会话资源关联：只删除「会话 ↔ 资源」关联，不删除资源本身。
-// id 是关联行 ID（列表项里的 id），不是 resource_id。
-export const unlinkAgentSessionResourceApi = (id: string) => {
-  return http.post<{ ok: boolean; id: string }>("/agent/session/resources/unlink", { id });
-};
-
-// 导出成功的资源：分析节点为目录，项目报告为 .md 文件（path 为导出的绝对路径）。
-export interface AgentSessionResourceExportItem {
-  resource_id: string;
-  resource_type: AgentSessionResourceType;
-  name: string;
-  path: string;
-}
-
-// 未导出的资源及原因（资源已删除、输出目录 / 正文文件不存在等）。
-export interface AgentSessionResourceExportFailure {
-  resource_id: string;
-  resource_type: AgentSessionResourceType;
-  reason: string;
-}
-
-// 导出会话结果到 <会话工作目录>/report 的返回。
-export interface AgentSessionResourceExportResult {
-  report_dir: string;
-  exported: AgentSessionResourceExportItem[];
-  failed: AgentSessionResourceExportFailure[];
-}
-
-// 把会话关联的分析节点输出与项目报告拷贝到会话工作目录的 report 目录。
-//
-// 分析节点按 NodeName 建子目录并拷贝输出目录内容；项目报告拷贝为 <标题>.md。
-export const exportAgentSessionResourcesApi = (sessionId: string) => {
-  return http.post<{ data: AgentSessionResourceExportResult }>(
-    "/agent/session/resources/export",
-    undefined,
-    { params: { session_id: sessionId } }
-  );
-};
-
-// 下载会话结果压缩包：后端先把分析节点输出与报告汇总到 report 目录，再打包成 zip 返回。
-// 压缩包名称由后端按会话标题写入 Content-Disposition，调用方也可用会话标题作为文件名。
-// onProgress 会随传输回调 (已下载字节, 总字节)；总字节未知时为 0。
-export const downloadAgentSessionResourcesApi = (
-  sessionId: string,
-  onProgress?: (loaded: number, total: number) => void
-) => {
-  return http.get<Blob>("/agent/session/resources/export/download", {
-    params: { session_id: sessionId },
-    responseType: "blob",
-    onDownloadProgress: (event) => {
-      onProgress?.(event.loaded, event.total ?? 0);
-    },
-  });
-};
 
 // 获取单个 Agent 任务。
 export const getAgentTaskApi = (id: string) => {

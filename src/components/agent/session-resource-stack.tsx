@@ -1,55 +1,61 @@
-import { FC, useEffect, useMemo, useRef } from 'react';
+import { FC, useEffect, useMemo } from 'react';
 import { Button, Empty, Tooltip } from 'antd';
-import {
-  CaretDownOutlined,
-  CaretRightOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import type { AgentSessionResourceType } from '@/api/agent';
 import PanelLayout from '@/components/common/panel-layout';
-import SessionResourcePanel from '@/components/agent/session-resource-panel';
-import { useAgentSessionResources } from '@/components/agent/use-agent-session-resources';
+import ViewResolver from '@/core/ui-renderer/ViewResolver';
 import SiderStackLayout, {
   type SiderStackSection,
 } from '@/components/layout-sider/sider-stack-layout';
 import { useSiderStackCollapsed } from '@/components/layout-sider/use-sider-stack-collapsed';
 import { useComponentStore } from '@/event-bus/stores/components';
 import { useI18n } from '@/hooks/useI18n';
+import {
+  refreshAgentConversationResources,
+  useAgentConversationStore,
+} from '@/components/agent/agent-conversation-store';
 
 /** 后端「会话资源有新增」事件的组件类目 / 方法名。 */
 const REALTIME_CATEGORY = 'agent-session-resource';
 const REALTIME_METHOD = 'sessionResourcesChanged';
 
-/** 后端可能把 args 作为 map 或数组下发，这里统一成对象。 */
-const normalizeRealtimeArgs = (
-  args: unknown,
-): { session_id?: string; resource_type?: string } => {
-  if (Array.isArray(args)) {
-    return (args[0] ?? {}) as { session_id?: string; resource_type?: string };
-  }
-  if (args && typeof args === 'object') {
-    return args as { session_id?: string; resource_type?: string };
-  }
-  return {};
-};
-
 /** 折叠状态持久化的 key（redux `user.leftStackCollapsed`）。 */
 const STACK_COLLAPSED_STORAGE_KEY = 'agentSessionRightStack';
 
-/** 分组展示顺序与标题。 */
-const SECTIONS: { resourceType: AgentSessionResourceType; zh: string; en: string }[] = [
-  { resourceType: 'plan', zh: '计划', en: 'Plans' },
-  { resourceType: 'script', zh: '脚本', en: 'Scripts' },
-  { resourceType: 'workflow', zh: '工作流', en: 'Workflows' },
-  { resourceType: 'analysis', zh: '分析工作流', en: 'Analysis Workflow' },
-  { resourceType: 'analysis_node', zh: '分析节点', en: 'Analysis Nodes' },
-  { resourceType: 'project_report', zh: '报告', en: 'Reports' },
+/** 空列表：会话没有资源类型时的稳定引用。 */
+const EMPTY_RESOURCE_TYPES: AgentSessionResourceType[] = [];
+
+/**
+ * 资源类型 → 左侧栏面板视图。
+ *
+ * 这些面板本身就是 layout-sider 里的项目级列表；会话面板只负责按
+ * `Session.Resources` 决定展示哪些分区，并把 `sessionId` 传给面板做筛选。
+ */
+const SECTIONS: {
+  resourceType: AgentSessionResourceType;
+  view: string;
+}[] = [
+  { resourceType: 'plan', view: 'planTable' },
+  { resourceType: 'script', view: 'scriptPage' },
+  { resourceType: 'workflow', view: 'workflowPage' },
+  { resourceType: 'analysis', view: 'analysisList' },
+  { resourceType: 'analysis_node', view: 'analysisNodeList' },
+  { resourceType: 'project_report', view: 'projectReport' },
 ];
 
-export interface SessionResourceStackProps {
-  /** 当前会话 ID；New Chat（无会话）时不发起请求。 */
+/** ViewResolver 的强类型联合在运行期就是「视图名 + props」，这里放宽成字符串。 */
+type ResourceViewProps = {
+  view: string;
   sessionId?: string;
-  /** 右侧面板整体是否展开：折叠时不请求接口。 */
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+};
+const ResourceView = ViewResolver as unknown as FC<ResourceViewProps>;
+
+export interface SessionResourceStackProps {
+  /** 当前会话 ID；New Chat（无会话）时不展示任何分区。 */
+  sessionId?: string;
+  /** 右侧面板整体是否展开：折叠时不注册实时刷新。 */
   active: boolean;
   /** New Chat / 新建会话时清空内容（不展示上一个会话的结果）。 */
   cleared?: boolean;
@@ -60,13 +66,9 @@ export interface SessionResourceStackProps {
 /**
  * 会话结果面板。
  *
- * 外层使用统一的 `PanelLayout` 骨架（固定高度标题栏 + 可滚动内容区）：
- * 标题栏里放大标题、刷新与关闭按钮，堆叠内容直接放进 `children`。
- * 每个有数据的资源类型是 `SiderStackLayout` 的一个分区：可独立折叠、
- * 相邻分区可拖拽调高；没有任何数据时在内容区展示空状态。
- *
- * 数据来自 `useAgentSessionResources`：与各分区共用同一个 query key，
- * React Query 自动去重；后端实时事件也只在这里注册一次。
+ * 展示哪些分区完全由 `Session.Resources`（资源类型列表）决定：Agent 创建脚本 /
+ * 工作流 / 分析节点 / 分析运行 / 报告 / 计划时会把对应类型写入该列表。
+ * 每个分区直接复用 `layout-sider` 的现成面板，并通过 `sessionId` 只展示本会话产出的资源。
  */
 const SessionResourceStack: FC<SessionResourceStackProps> = ({
   sessionId,
@@ -80,93 +82,69 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
     STACK_COLLAPSED_STORAGE_KEY,
   );
 
-  const { data: groups, isFetching, refetch } = useAgentSessionResources(
-    sessionId,
-    active,
-    cleared,
-  );
+  // 会话的资源类型：详情 / 列表接口回填；没有详情时回退到列表缓存。
+  const resourceTypes = useAgentConversationStore((state) => {
+    if (!sessionId) {
+      return EMPTY_RESOURCE_TYPES;
+    }
+    const cached = state.resources[sessionId];
+    if (cached) {
+      return cached;
+    }
+    return (
+      state.conversations.find((item) => item.id === sessionId)?.resources ??
+      EMPTY_RESOURCE_TYPES
+    );
+  });
 
-  // 后端新增「会话 ↔ 资源」关联时刷新共享数据：只响应本会话的事件；
-  // 资源明细可能稍后才落库，延迟一次再拉。
-  //
-  // 注册不依赖 active：面板折叠时后端仍会推送，若此时没有监听者，
-  // 之后展开只能等 staleTime 过期，表现为「事件到了但 UI 没刷新」。
-  // 折叠期收到的事件只做标记，展开时补一次刷新。
+  // Agent 创建资源后后端推 component.invoke：重新拉一次会话详情刷新资源类型。
+  // 注册不依赖 active（折叠期间也要更新缓存），折叠时只跳过即时请求。
   const { register, unregister } = useComponentStore();
-  const pendingRefreshRef = useRef(false);
-  const activeRef = useRef(active);
-  activeRef.current = active;
-
   useEffect(() => {
     if (!sessionId) {
       return;
     }
     const instance = {
-      [REALTIME_METHOD]: (rawArgs?: unknown) => {
-        const args = normalizeRealtimeArgs(rawArgs);
-        if (args.session_id && String(args.session_id) !== String(sessionId)) {
+      [REALTIME_METHOD]: () => {
+        if (!active) {
           return;
         }
-        if (!activeRef.current) {
-          pendingRefreshRef.current = true;
-          return;
-        }
-        pendingRefreshRef.current = false;
-        window.setTimeout(() => void refetch(), 300);
+        void refreshAgentConversationResources(sessionId);
       },
     };
-    // 按会话 ID 注册：后端推送的 component.invoke 里 id 就是会话 ID，
-    // 定向投递到本会话，其它会话的面板不会被误触发。
     register(REALTIME_CATEGORY, sessionId, instance);
     return () => unregister(REALTIME_CATEGORY, sessionId, instance);
-  }, [refetch, register, sessionId, unregister]);
+  }, [active, register, sessionId, unregister]);
 
-  // 折叠期错过的推送：展开时补拉一次。
+  // 展开面板时补拉一次：折叠期间收到的推送可能被跳过。
   useEffect(() => {
-    if (active && pendingRefreshRef.current && sessionId) {
-      pendingRefreshRef.current = false;
-      void refetch();
+    if (active && sessionId) {
+      void refreshAgentConversationResources(sessionId);
     }
-  }, [active, refetch, sessionId]);
+  }, [active, sessionId]);
 
-  // 只有有数据的分组才展示。
-  const visibleSections = useMemo(
-    () => (cleared ? [] : SECTIONS.filter((s) => (groups?.[s.resourceType]?.length ?? 0) > 0)),
-    [cleared, groups],
-  );
+  const visibleSections = useMemo(() => {
+    if (cleared) {
+      return [];
+    }
+    const owned = new Set(resourceTypes);
+    return SECTIONS.filter((section) => owned.has(section.resourceType));
+  }, [cleared, resourceTypes]);
 
   const stackSections = useMemo<SiderStackSection[]>(
     () =>
       visibleSections.map((section) => ({
         key: section.resourceType,
         render: ({ collapsed, toggle }) => (
-          <div className="project-report-panel session-resource-section">
-            <div className="project-report-panel-header">
-              <button
-                type="button"
-                className="project-report-panel-title project-report-panel-title-button"
-                aria-expanded={!collapsed}
-                onClick={toggle}
-              >
-                {collapsed ? (
-                  <CaretRightOutlined className="project-report-panel-chevron" />
-                ) : (
-                  <CaretDownOutlined className="project-report-panel-chevron" />
-                )}
-                <span>{locale === 'en_US' ? section.en : section.zh}</span>
-              </button>
-            </div>
-            {collapsed ? null : (
-              <SessionResourcePanel
-                sessionId={sessionId}
-                resourceType={section.resourceType}
-                active={active}
-              />
-            )}
-          </div>
+          <ResourceView
+            view={section.view}
+            sessionId={sessionId}
+            collapsed={collapsed}
+            onToggleCollapse={toggle}
+          />
         ),
       })),
-    [active, locale, sessionId, visibleSections],
+    [sessionId, visibleSections],
   );
 
   const title = locale === 'en_US' ? 'Session results' : '会话结果';
@@ -187,10 +165,10 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
           <Button
             type="text"
             size="small"
-            icon={<ReloadOutlined spin={isFetching} />}
+            icon={<ReloadOutlined />}
             aria-label={refreshLabel}
-            disabled={!sessionId || !active || cleared}
-            onClick={() => void refetch()}
+            disabled={!sessionId || cleared}
+            onClick={() => sessionId && void refreshAgentConversationResources(sessionId)}
           />
         </Tooltip>
       }

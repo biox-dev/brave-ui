@@ -42,6 +42,8 @@ export interface AnalysisNodeItem {
 	id: string;
 	analysis_node_id: string;
 	project_id: string;
+	/** 创建该节点的 Agent 会话；手动创建时为 \"0\"。 */
+	session_id?: string;
 	analysis_id: string;
 	node_id: string;
 	name: string;
@@ -100,6 +102,8 @@ export const deleteAnalysisApi = (analysisId: string) => {
 export interface AnalysisItem {
 	id: string;
 	project_id: string;
+	/** 创建该分析运行的 Agent 会话；手动创建时为 \"0\"。 */
+	session_id?: string;
 	analysis_id: string;
 	workflow_id: string;
 	name: string;

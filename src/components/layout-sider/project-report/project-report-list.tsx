@@ -22,6 +22,7 @@ import { useSelector } from "react-redux";
 import { invoke } from "@/core/ui-system/invokeV2";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
+import { filterBySession } from "../common/session-filter";
 
 /** 报告的人类可读名称。 */
 const reportDisplayName = (report: ProjectReport) => report.title || `Untitled-${report.id}`;
@@ -51,6 +52,8 @@ export interface ProjectReportListProps {
   collapsed?: boolean;
   /** 点击标题栏时切换折叠态（未传入则标题栏不可点击）。 */
   onToggleCollapse?: () => void;
+  /** 会话页传入：只展示该会话创建的报告。 */
+  sessionId?: string;
   /** 选择器模式：确认时回传选中的报告（multiple 为 true 时回传数组）。 */
   onOk?: (report: ProjectReport | ProjectReport[]) => void;
   onCancel?: () => void;
@@ -62,6 +65,7 @@ export interface ProjectReportListProps {
 const ProjectReportList: FC<ProjectReportListProps> = ({
   collapsed = false,
   onToggleCollapse,
+  sessionId,
   onOk,
   onCancel,
   close,
@@ -123,9 +127,13 @@ const ProjectReportList: FC<ProjectReportListProps> = ({
     reload,
     sentinelRef,
   } = useLazyList<ProjectReport>({
-    fetcher: (payload) => pageProjectReportApi(payload).then((response) => response.data),
+    fetcher: (payload) =>
+      pageProjectReportApi(payload).then((response) => {
+        const result = response.data;
+        return { ...result, data: filterBySession(result.data, sessionId) };
+      }),
     pageSize: 10,
-    scopeKey: projectId,
+    scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。
     enabled: !collapsed,
   });

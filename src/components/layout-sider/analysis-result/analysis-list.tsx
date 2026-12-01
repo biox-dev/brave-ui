@@ -17,6 +17,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
+import { filterBySession } from "../common/session-filter";
 
 const statusColor = (status: string) => {
   switch (status) {
@@ -100,9 +101,11 @@ export interface AnalysisListProps {
   collapsed?: boolean;
   /** 点击标题栏时切换折叠态（未传入则标题栏不可点击）。 */
   onToggleCollapse?: () => void;
+  /** 会话页传入：只展示该会话创建的分析运行。 */
+  sessionId?: string;
 }
 
-const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, multiple = false, collapsed = false, onToggleCollapse }) => {
+const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, multiple = false, collapsed = false, onToggleCollapse, sessionId }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const message = useGlobalMessage();
@@ -164,10 +167,13 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
         page_size,
         ...(kw ? { keyword: kw } : {}),
         query: rest,
-      }).then((response) => response.data);
+      }).then((response) => {
+        const result = response.data;
+        return { ...result, data: filterBySession(result.data, sessionId) };
+      });
     },
     pageSize: 20,
-    scopeKey: projectId,
+    scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。
     enabled: !collapsed,
   });

@@ -26,7 +26,7 @@ export type AgentSessionPathMatch = {
 
 /** 分析节点详情在右侧工作区里的标签 key 前缀（多个入口共用，保证聚焦同一个标签）。 */
 export const ANALYSIS_NODE_TAB_KEY_PREFIX = "session-analysis-node";
-/** 分析运行（节点列表视图）的标签 key 前缀，与 `session-resource-workspace` 的 analysis 一致。 */
+/** 分析运行（节点列表视图）的标签 key 前缀。 */
 export const ANALYSIS_TAB_KEY_PREFIX = "session-analysis";
 /** 脚本详情的标签 key 前缀。 */
 export const SCRIPT_TAB_KEY_PREFIX = "session-script";
@@ -34,7 +34,7 @@ export const SCRIPT_TAB_KEY_PREFIX = "session-script";
 export const WORKFLOW_TAB_KEY_PREFIX = "session-workflow";
 /** 文献详情的标签 key 前缀。 */
 export const LITERATURE_TAB_KEY_PREFIX = "session-literature";
-/** 项目报告正文（output.md）的标签 key 前缀，与 `session-resource-workspace` 一致。 */
+/** 项目报告正文（output.md）的标签 key 前缀。 */
 export const PROJECT_REPORT_TAB_KEY_PREFIX = "session-project-report";
 /** 数据集文件（文件查看详情）的标签 key 前缀。 */
 export const DATASET_FILE_TAB_KEY_PREFIX = "session-dataset-file";

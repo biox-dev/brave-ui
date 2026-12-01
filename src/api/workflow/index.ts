@@ -29,6 +29,8 @@ export interface ScriptItem {
 	id: string;
 	component_id: string;
 	name: string;
+	/** 创建该脚本的 Agent 会话；手动创建时为 \"0\"。 */
+	session_id?: string;
 	description?: string;
 	script_type?: string;
 	category?: string;
@@ -68,6 +70,8 @@ export interface WorkflowItem {
 	id: number;
 	workflow_id: string;
 	name: string;
+	/** 创建该工作流的 Agent 会话；手动创建时为 \"0\"。 */
+	session_id?: string;
 	img?: string;
 	tags?: string;
 	url?: string;

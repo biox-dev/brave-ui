@@ -20,6 +20,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
+import { filterBySession } from "../common/session-filter";
 
 // const splitTags = (tags?: string) =>
 //   (tags ?? "")
@@ -111,6 +112,8 @@ export interface WorkflowPageListProps {
   collapsed?: boolean;
   /** 点击标题栏时切换折叠态（未传入则标题栏不可点击）。 */
   onToggleCollapse?: () => void;
+  /** 会话页传入：只展示该会话创建的工作流。 */
+  sessionId?: string;
   /** 选择器模式：确认时回传选中的工作流（multiple 为 true 时回传数组）。 */
   onOk?: (workflow: WorkflowItem | WorkflowItem[]) => void;
   onCancel?: () => void;
@@ -122,6 +125,7 @@ export interface WorkflowPageListProps {
 const WorkflowPageList: FC<WorkflowPageListProps> = ({
   collapsed = false,
   onToggleCollapse,
+  sessionId,
   onOk,
   onCancel,
   close,
@@ -187,10 +191,13 @@ const WorkflowPageList: FC<WorkflowPageListProps> = ({
         page,
         page_size,
         query: { ...rest, ...(kw ? { keywords: kw } : {}) },
-      }).then((response) => response.data);
+      }).then((response) => {
+        const result = response.data;
+        return { ...result, data: filterBySession(result.data, sessionId) };
+      });
     },
     pageSize: 20,
-    scopeKey: projectId,
+    scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。
     enabled: !collapsed,
   });

@@ -3,6 +3,8 @@ import type { InferViewRegistryFromLoaders } from "@/core/component-registry/reg
 
 const viewLoaders = {
     projectReport: () => import("./project-report/project-report-list"),
+    // 计划列表（项目 /plan 页与会话页右侧「计划」分区共用）。
+    planTable: () => import("./plan/plan-table-page"),
     // 计划只读渲染器：项目「计划」表格的展开行与会话页右侧「计划」分区共用。
     planDetail: () => import("./plan/plan-detail-panel"),
     projectLiterature: () => import("./literature/project-literature-list"),

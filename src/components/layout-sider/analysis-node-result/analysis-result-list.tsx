@@ -19,6 +19,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
+import { filterBySession } from "../common/session-filter";
 
 const statusColor = (status: string) => {
   switch (status) {
@@ -49,7 +50,7 @@ const nodeDisplayName = (node: AnalysisNodeItem) =>
  * - Agent 会话页：在右侧 MainTabs 用 analysisNodeDetails 视图打开标签；
  * - 其它页面：路由跳转到 /analsyis-node-report/:analysisNodeId。
  *
- * 标签 key 前缀与 `session-resource-workspace` 的 analysis_node 一致，
+ * 标签 key 前缀与分析节点详情页保持一致。
  * 左侧列表与会话结果分区点同一个节点时聚焦的是同一个标签。
  */
 const buildAnalysisNodeTarget = (node: AnalysisNodeItem): WorkspaceOpenTarget => ({
@@ -127,9 +128,11 @@ export interface AnalysisResultListProps {
   collapsed?: boolean;
   /** 点击标题栏时切换折叠态（未传入则标题栏不可点击）。 */
   onToggleCollapse?: () => void;
+  /** 会话页传入：只展示该会话创建的分析节点。 */
+  sessionId?: string;
 }
 
-const AnalysisResultList: FC<AnalysisResultListProps> = ({ title, onOk, onCancel, close, multiple = false, collapsed = false, onToggleCollapse }) => {
+const AnalysisResultList: FC<AnalysisResultListProps> = ({ title, onOk, onCancel, close, multiple = false, collapsed = false, onToggleCollapse, sessionId }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const message = useGlobalMessage();
@@ -187,9 +190,13 @@ const AnalysisResultList: FC<AnalysisResultListProps> = ({ title, onOk, onCancel
     reload,
     sentinelRef,
   } = useLazyList<AnalysisNodeItem, AnalysisNodePageQuery>({
-    fetcher: (payload) => pageAnalysisNodeByProjectApi(payload).then((response) => response.data),
+    fetcher: (payload) =>
+      pageAnalysisNodeByProjectApi(payload).then((response) => {
+        const result = response.data;
+        return { ...result, data: filterBySession(result.data, sessionId) };
+      }),
     pageSize: 20,
-    scopeKey: projectId,
+    scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。
     enabled: !collapsed,
   });

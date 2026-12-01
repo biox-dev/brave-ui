@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import {
   deleteConversationApi,
+  getConversationApi,
   pageConversationApi,
   type AgentConversationItem,
+  type AgentSessionResourceType,
   type AgentSessionUser,
 } from "@/api/agent";
 
@@ -43,6 +45,13 @@ type AgentConversationStore = {
    * 用户名，顶部可直接展示「谁用过这个会话」，无需再发请求。
    */
   participants: Record<string, AgentSessionUser[]>;
+  /**
+   * 会话产出的资源类型（id → resource_types）。
+   *
+   * 由 Agent 工具在创建资源时写入后端，详情 / 列表接口回填；
+   * 会话页右侧面板据此决定展示哪些分区。
+   */
+  resources: Record<string, AgentSessionResourceType[]>;
 };
 
 /** 每页条数（懒加载分页大小）。 */
@@ -58,6 +67,7 @@ export const useAgentConversationStore = create<AgentConversationStore>(() => ({
   loaded: false,
   titles: {},
   participants: {},
+  resources: {},
 }));
 
 // 请求序号：关键字 / 重置会让旧请求的响应直接作废；nextPage 是下一次追加的页码。
@@ -209,11 +219,14 @@ export const removeAgentConversation = async (id: string): Promise<void> => {
     delete titles[id];
     const participants = { ...state.participants };
     delete participants[id];
+    const resources = { ...state.resources };
+    delete resources[id];
     return {
       conversations,
       total: removed ? Math.max(0, state.total - 1) : state.total,
       titles,
       participants,
+      resources,
     };
   });
 };
@@ -237,6 +250,8 @@ export const upsertConversation = (conv?: AgentConversationItem | null) => {
     }
     // 详情接口返回的参与者：直接缓存，不做差异比较 / 旧数据兼容。
     next.participants = { ...state.participants, [conv.id]: conv.users ?? [] };
+    // 资源类型：后端按创建顺序返回，直接覆盖缓存。
+    next.resources = { ...state.resources, [conv.id]: conv.resources ?? [] };
     const index = state.conversations.findIndex((item) => item.id === conv.id);
     if (index >= 0 && title && state.conversations[index].title !== title) {
       const conversations = [...state.conversations];
@@ -273,3 +288,21 @@ export const updateAgentConversationTitle = (id: string, title: string): void =>
     };
   });
 };
+
+/**
+ * 重新拉取一个会话的详情并回填资源类型（后端推送 agent-session-resource 时使用）。
+ *
+ * 只取一页消息（limit=1），不关心历史消息，只为拿到 Session.Resources。
+ */
+export const refreshAgentConversationResources = async (id: string): Promise<void> => {
+  if (!id) {
+    return;
+  }
+  try {
+    const res = await getConversationApi(id, { limit: 1 });
+    upsertConversation(res.data);
+  } catch {
+    // 错误由全局拦截器提示。
+  }
+};
+

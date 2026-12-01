@@ -70,6 +70,8 @@ export interface ActivateProjectResponse {
 export interface ProjectReport {
 	id: string;
 	project_id: string;
+	/** 创建该报告的 Agent 会话；手动创建时为 \"0\"。 */
+	session_id?: string;
 	title: string;
 	created_at: string;
 	updated_at: string;
@@ -126,6 +128,7 @@ export interface PlanItem {
 export interface AgentPlan {
         id: string;
         project_id: string;
+        session_id?: string;
         title: string;
         goal: string;
         items: PlanItem[];
@@ -138,6 +141,7 @@ export interface AgentPlan {
 export interface AgentPlanSummary {
         id: string;
         project_id: string;
+        session_id?: string;
         title: string;
         goal: string;
         item_count: number;

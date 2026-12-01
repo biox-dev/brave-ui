@@ -1,14 +1,9 @@
-import { FC, useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { FC, useCallback, useLayoutEffect, useMemo } from 'react';
 import { Button, Empty } from 'antd';
-import { ExportOutlined, DownloadOutlined, LeftOutlined, UserOutlined } from '@ant-design/icons';
+import { LeftOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router';
 import AgentChat from '@/components/agent/agent-chat';
 import SessionResourceStack from '@/components/agent/session-resource-stack';
-import {
-  downloadAgentSessionResourcesApi,
-  exportAgentSessionResourcesApi,
-} from '@/api/agent';
-import { useGlobalMessage } from '@/hooks/useGlobalMessage';
 
 import { useSiderStackCollapsed } from '@/components/layout-sider/use-sider-stack-collapsed';
 import SplitWorkspace from '@/layout/components/SplitWorkspace';
@@ -36,12 +31,6 @@ import './agent-session-page.css';
 type WorkspaceViewProps = { view: string } & Record<string, unknown>;
 const WorkspaceViewResolver = ViewResolver as unknown as FC<WorkspaceViewProps>;
 
-/** 下载文件名清洗：移除路径 / 非法字符，空标题时回退。 */
-const sanitizeDownloadName = (name: string, fallback: string) => {
-  const cleaned = (name || '').replace(/[\\/:*?"<>|]/g, '_').trim();
-  return cleaned || fallback;
-};
-
 /**
  * Agent 会话页（`/session/:sessionId?`，无 sessionId 表示 New Chat）。
  *
@@ -50,13 +39,8 @@ const sanitizeDownloadName = (name: string, fallback: string) => {
  * - main：当前会话的聊天（直接渲染 `<AgentChat />`），没有右侧面板时自动撑满；
  * - rightMiddle：聊天内容打开的标签页（有标签时才渲染，关闭全部后聊天自动撑开）；
  *   New Chat 也有自己的标签（独立的 `__new__` 工作区），列表里的资源点击后在 MainTabs 打开；
- * - right：`SessionResourceStack`（纵向堆叠脚本 / 工作流 / 分析工作流 / 分析节点），
- *   「有数据就堆叠、没数据就空状态」的分支全部收在容器组件内部，
- *   页面只负责传入 sessionId / active / cleared / onClose。
- *
- * 所有分区共用一次分组请求（`useAgentSessionResources`）：React Query 按同一个
- * query key 去重，容器与各分区重复调用不会产生额外请求。刷新入口在分区标题栏里，
- * 只显示在第一个有数据的分区上（所有分区共享同一份数据）。
+ * - right：`SessionResourceStack`（按 `Session.Resources` 堆叠脚本 / 工作流 / 分析运行 /
+ *   分析节点 / 报告 / 计划面板），页面只负责传入 sessionId / active / cleared / onClose。
  *
  * 聊天里创建 / 切换会话时通过 `onConversationChange` 把地址同步成 `/session/:id`，
  * 这样刷新、分享、左侧会话列表高亮都能保持一致。
@@ -65,11 +49,6 @@ const AgentSessionPage: FC = () => {
   const { sessionId } = useParams<{ sessionId?: string }>();
   const navigate = useNavigate();
   const { locale } = useI18n();
-  const message = useGlobalMessage();
-  const [exporting, setExporting] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  // 下载进度百分比；null 表示总大小未知（服务端未返回 Content-Length）。
-  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const workspace = useAgentWorkspace(sessionId);
   // New Chat（无会话）使用独立的 `__new__` 工作区：右侧标签照常渲染（列表里的资源也在 MainTabs 打开），
   // 会话创建后由 handleConversationChange 复制到新会话，标签不会凭空消失。
@@ -152,62 +131,6 @@ const AgentSessionPage: FC = () => {
     [navigate, sessionId],
   );
 
-  // 导出会话结果：把分析节点输出与报告汇总到会话工作目录的 report 目录。
-  // 单个资源失败由后端返回 failed 列表，这里只做提示，不阻断其它资源。
-  const handleExportResources = useCallback(async () => {
-    if (!sessionId || exporting) {
-      return;
-    }
-    setExporting(true);
-    try {
-      const response = await exportAgentSessionResourcesApi(sessionId);
-      const data = response.data.data;
-      const failedCount = data.failed?.length ?? 0;
-      if (failedCount > 0) {
-        message.warning(
-          locale === 'en_US'
-            ? `Exported to ${data.report_dir} (${failedCount} resource(s) skipped)`
-            : `已导出到 ${data.report_dir}（${failedCount} 个资源未导出）`,
-        );
-        return;
-      }
-      message.success(
-        locale === 'en_US' ? `Exported to ${data.report_dir}` : `已导出到 ${data.report_dir}`,
-      );
-    } finally {
-      setExporting(false);
-    }
-  }, [exporting, locale, message, sessionId]);
-
-  // 下载会话结果：后端打包成 zip，文件名使用会话标题。
-  // onDownloadProgress 把传输进度写进按钮文案，总大小未知时只显示加载态。
-  const handleDownloadResources = useCallback(async () => {
-    if (!sessionId || downloading) {
-      return;
-    }
-    setDownloading(true);
-    setDownloadPercent(null);
-    try {
-      const response = await downloadAgentSessionResourcesApi(sessionId, (loaded, total) => {
-        if (total > 0) {
-          setDownloadPercent(Math.min(100, Math.round((loaded / total) * 100)));
-        }
-      });
-      const blob = response.data instanceof Blob ? response.data : new Blob([response.data]);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${sanitizeDownloadName(sessionTitle, sessionId)}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    } finally {
-      setDownloading(false);
-      setDownloadPercent(null);
-    }
-  }, [downloading, sessionId, sessionTitle]);
-
   return (
     <div className="agent-session-page">
       <SplitWorkspace
@@ -230,44 +153,8 @@ const AgentSessionPage: FC = () => {
               )}
             </div>
             <div className="agent-session-header-actions">
-              {/* 导出会话结果：在当前会话工作目录的 report 下汇总分析节点输出与报告。 */}
-              {sessionId && (
-                <Button
-                  size="small"
-                  type="default"
-                  icon={<ExportOutlined />}
-                  loading={exporting}
-                  aria-label={locale === 'en_US' ? 'Export session results' : '导出会话结果'}
-                  title={locale === 'en_US' ? 'Export session results' : '导出会话结果'}
-                  onClick={handleExportResources}
-                />
-              )}
-              {/* 下载会话结果：后端把 report 目录打包成 zip，文件名使用会话标题。
-                  下载中在按钮上显示传输进度百分比（总大小未知时只显示加载态）。 */}
-              {sessionId && (
-                <Button
-                  size="small"
-                  type="default"
-                  icon={<DownloadOutlined />}
-                  loading={downloading}
-                  aria-label={
-                    locale === 'en_US'
-                      ? downloadPercent !== null
-                        ? `Downloading ${downloadPercent}%`
-                        : 'Downloading session results'
-                      : downloadPercent !== null
-                        ? `正在下载 ${downloadPercent}%`
-                        : '正在下载会话结果'
-                  }
-                  title={locale === 'en_US' ? 'Download session results' : '下载会话结果'}
-                  onClick={handleDownloadResources}
-                >
-                  {downloading && downloadPercent !== null ? `${downloadPercent}%` : null}
-                </Button>
-              )}
               {/*
-               * 只在面板折叠时显示「打开」按钮；关闭入口放在右侧面板自己的标题栏里
-               * （见 SessionResourcePanel 的 onClose）。
+               * 只在面板折叠时显示「打开」按钮；关闭入口放在右侧面板自己的标题栏里。
                */}
               {rightPaneCollapsed && (
                 <Button
