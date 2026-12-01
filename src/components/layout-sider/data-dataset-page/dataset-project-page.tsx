@@ -55,7 +55,7 @@ import { useDatasetProjectPath } from "./use-dataset-project-path";
 import { setUploadCallback, useDatasetUploadStore } from "./dataset-upload-store";
 import "./dataset-project-page.css";
 
-/** 多选模式（`multiple`）下 Confirm 回传的结果：数据集与数据集内的文件。 */
+/** 多选模式（`multiple`）下 Confirm 回传的结果：数据集与数据集内的文件（含目录）。 */
 export interface DatasetPickResult {
   datasets: DatasetItem[];
   files: DatasetFileItem[];
@@ -1100,8 +1100,8 @@ const DatasetFilesPanel = ({
                   type: "checkbox",
                   selectedRowKeys: selectedIds,
                   onChange: (keys, rows) => onSelectRows(keys.map(String), rows),
-                  // 目录行只用于浏览，不参与勾选。
-                  getCheckboxProps: (record) => ({ disabled: Boolean(record.is_dir) }),
+                  // 目录行同样可以勾选（回传选中目录，Agent 侧可解析其路径）；
+                  // 点击行本身仍然是进入目录浏览，两者互不影响。
                 }
               : undefined
           }
