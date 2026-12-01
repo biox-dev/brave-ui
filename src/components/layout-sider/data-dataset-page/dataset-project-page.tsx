@@ -682,11 +682,13 @@ const DatasetListPanel = ({
 // 数据集内的文件列表（第二级）
 // ---------------------------------------------------------------------------
 
-// /data/dataset/files 一次返回该数据集的全部文件（后端不分页），这里在本地做
-// 关键字过滤 + 分页切片，既保留列表的滚动懒加载体验，又保证同一数据集只请求一次。
+// /data/dataset/files 一次返回该数据集的全部文件（后端不分页），这里先在本地按
+// parent_id 取「当前目录的直接子项」，再做关键字过滤 + 分页切片：既保留滚动懒加载
+// 体验，又保证同一数据集只请求一次（进入子目录只是换过滤条件，不再打接口）。
 // 缓存放在调用方的 ref 里，刷新时清空即可重新拉取。
 const createDatasetFilesFetcher = (
   datasetId: string,
+  parentId: string,
   cache: { current: Promise<DatasetFileItem[]> | null }
 ) => {
   return (payload: PageRequest<DatasetFilePageQuery>): Promise<PageResponse<DatasetFileItem>> => {
@@ -700,14 +702,16 @@ const createDatasetFilesFetcher = (
     }
 
     return cache.current.then((all) => {
+      // parent_id 为 "0" 的是数据集根目录（第一级）；目录行自身的 file_id 即子项的 parent_id。
+      const inFolder = all.filter((file) => String(file.parent_id ?? "0") === parentId);
       const keyword = payload.keyword?.trim().toLowerCase();
       const matched = keyword
-        ? all.filter((file) =>
+        ? inFolder.filter((file) =>
             [file.file_name, file.file_id, file.path, file.role].some((value) =>
               String(value ?? "").toLowerCase().includes(keyword)
             )
           )
-        : all;
+        : inFolder;
       const page = payload.page ?? 1;
       const size = payload.page_size ?? 20;
       const start = (page - 1) * size;
@@ -771,8 +775,14 @@ const DatasetFilesPanel = ({
   const [version, setVersion] = useState(0);
   // 正在导入目录文件：按钮显示 loading。
   const [importing, setImporting] = useState(false);
+  // 目录栈：已进入的目录行，最后一个是当前目录；空表示数据集根目录（parent_id = 0）。
+  const [dirStack, setDirStack] = useState<DatasetFileItem[]>([]);
+  const currentParentId = dirStack.length > 0 ? String(dirStack[dirStack.length - 1].file_id) : "0";
 
-  const fetcher = useMemo(() => createDatasetFilesFetcher(dataset.id, cacheRef), [dataset.id]);
+  const fetcher = useMemo(
+    () => createDatasetFilesFetcher(dataset.id, currentParentId, cacheRef),
+    [dataset.id, currentParentId]
+  );
   const {
     items: files,
     loading,
@@ -786,7 +796,8 @@ const DatasetFilesPanel = ({
   } = useLazyList<DatasetFileItem, DatasetFilePageQuery>({
     fetcher,
     pageSize,
-    scopeKey: dataset.id,
+    // 切换目录相当于换一个数据源：scopeKey 变化时重新取第一页（文件仍来自同一缓存）。
+    scopeKey: `${dataset.id}:${currentParentId}`,
     reloadKey: version,
     enabled: !collapsed,
   });
@@ -796,6 +807,10 @@ const DatasetFilesPanel = ({
     setVersion((value) => value + 1);
   };
   const isFetching = loading || loadingMore;
+
+  // 点击目录行进入下一级；返回按钮 / 面包屑逐级回退，根目录时回到数据集列表。
+  const enterDir = (dir: DatasetFileItem) => setDirStack((prev) => [...prev, dir]);
+  const leaveDir = () => setDirStack((prev) => prev.slice(0, -1));
 
   const handleOpenSheet = (file: DatasetFileItem) => {
     // 会话页开右侧标签，其它页面路由跳转（统一入口）；不限制文件格式。
@@ -888,38 +903,46 @@ const DatasetFilesPanel = ({
       dataIndex: "file_name",
       render: (_: string, record) => (
         <ItemRow
-          icon={<FileOutlined className="project-report-item-icon" />}
+          icon={
+            record.is_dir ? (
+              <FolderOpenOutlined className="project-report-item-icon" />
+            ) : (
+              <FileOutlined className="project-report-item-icon" />
+            )
+          }
           title={fileLabel(record)}
-          meta={[record.format, record.role, formatBytes(record.size)].filter(Boolean).join(" · ") || undefined}
+          meta={
+            record.is_dir
+              ? "directory"
+              : [record.format, record.role, formatBytes(record.size)].filter(Boolean).join(" · ") || undefined
+          }
           actions={
-            <>
-              {/* 把数据集文件作为 @file:<id> 引用插进 Agent 输入框（Agent 侧用 get_file 解析路径）。
-                  file 引用用的是关联行 id（agent-sender 选文件时同此），不是 file_id。 */}
-              <AskAgentButton
-                kind="file"
-                id={record.id}
-                label={fileLabel(record)}
-              />
-              {/* 详情内容（表格查看）由行点击在右侧标签/路由页打开，列表保留查看 + 编辑 + 删除。 */}
-              <Tooltip title="Open Sheet">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<EyeOutlined />}
-                  onClick={() => handleOpenSheetRoute(record)}
-                />
-              </Tooltip>
-              <Tooltip title="Edit">
-                <Button type="text" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
-              </Tooltip>
-              <Popconfirm
-                title="Delete this file?"
-                description="This will remove the file and its dataset associations."
-                onConfirm={() => handleDelete(record)}
-              >
-                <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-              </Popconfirm>
-            </>
+            record.is_dir ? undefined : (
+              <>
+                {/* 把数据集文件作为 @file:<id> 引用插进 Agent 输入框（Agent 侧用 get_file 解析路径）。
+                    file 引用用的是关联行 id（agent-sender 选文件时同此），不是 file_id。 */}
+                <AskAgentButton kind="file" id={record.id} label={fileLabel(record)} />
+                {/* 详情内容（表格查看）由行点击在右侧标签/路由页打开，列表保留查看 + 编辑 + 删除。 */}
+                <Tooltip title="Open Sheet">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<EyeOutlined />}
+                    onClick={() => handleOpenSheetRoute(record)}
+                  />
+                </Tooltip>
+                <Tooltip title="Edit">
+                  <Button type="text" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+                </Tooltip>
+                <Popconfirm
+                  title="Delete this file?"
+                  description="This will remove the file and its dataset associations."
+                  onConfirm={() => handleDelete(record)}
+                >
+                  <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+                </Popconfirm>
+              </>
+            )
           }
         />
       ),
@@ -940,19 +963,37 @@ const DatasetFilesPanel = ({
           className="dataset-project-breadcrumb"
           items={[
             { title: <Typography.Link onClick={onBack}>Datasets</Typography.Link> },
-            { title: datasetLabel(dataset) },
+            {
+              // 在子目录里时数据集名可点，回到数据集根目录。
+              title:
+                dirStack.length === 0 ? (
+                  datasetLabel(dataset)
+                ) : (
+                  <Typography.Link onClick={() => setDirStack([])}>{datasetLabel(dataset)}</Typography.Link>
+                ),
+            },
+            ...dirStack.map((dir, index) => ({
+              title:
+                index === dirStack.length - 1 ? (
+                  fileLabel(dir)
+                ) : (
+                  <Typography.Link onClick={() => setDirStack((prev) => prev.slice(0, index + 1))}>
+                    {fileLabel(dir)}
+                  </Typography.Link>
+                ),
+            })),
           ]}
         />
       }
       actions={
         <>
-          <Tooltip title="Back to datasets">
+          <Tooltip title={dirStack.length > 0 ? "Back to parent folder" : "Back to datasets"}>
             <Button
               type="text"
               size="small"
               icon={<ArrowLeftOutlined />}
-              aria-label="Back to datasets"
-              onClick={onBack}
+              aria-label="Back"
+              onClick={dirStack.length > 0 ? leaveDir : onBack}
             />
           </Tooltip>
           <LazyListSearch
@@ -1009,7 +1050,10 @@ const DatasetFilesPanel = ({
     >
       {files.length === 0 && !isFetching ? (
         <div className="dataset-project-empty">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={error ? "Failed to load files" : "No files"} />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={error ? "Failed to load files" : dirStack.length > 0 ? "This folder is empty" : "No files"}
+          />
         </div>
       ) : (
         <Table<DatasetFileItem>
@@ -1034,12 +1078,19 @@ const DatasetFilesPanel = ({
                   type: "checkbox",
                   selectedRowKeys: selectedIds,
                   onChange: (keys, rows) => onSelectRows(keys.map(String), rows),
+                  // 目录行只用于浏览，不参与勾选。
+                  getCheckboxProps: (record) => ({ disabled: Boolean(record.is_dir) }),
                 }
               : undefined
           }
           onRow={(record) => ({
             onClick: (event) => {
               if ((event.target as HTMLElement | null)?.closest?.(".ant-table-selection-column")) {
+                return;
+              }
+              // 目录行总是进入下一级（即使处于选择模式）。
+              if (record.is_dir) {
+                enterDir(record);
                 return;
               }
               // 选择器里点文件即勾选；浏览态点文件在右侧标签（会话页）/ 路由页打开。

@@ -56,6 +56,11 @@ export interface DatasetFileItem {
 	dataset_name: string;
 	// role is the file's own role (go_file.role), not a per-dataset binding value.
 	role: string;
+	// parent_id is the id of the enclosing directory row (go_file.id); "0" means
+	// the entry sits directly in the dataset root.
+	parent_id: string;
+	// is_dir marks a directory row of the dataset tree (no size / format).
+	is_dir?: boolean;
 }
 
 // AnalysisNodeFileItem is the read model of /data/file/list-by-analysis-node:

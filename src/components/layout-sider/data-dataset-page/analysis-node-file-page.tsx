@@ -139,6 +139,9 @@ const toPickedFile = (item: AnalysisNodeFileItem): DatasetFileItem => ({
   dataset_id: "",
   dataset_name: "",
   role: item.file_key,
+  // 节点产物不在数据集目录树里，按根目录条目处理。
+  parent_id: "0",
+  is_dir: false,
 });
 
 /** 节点 / 文件行：图标 + 名称 + 一行摘要，样式沿用侧栏的 project-report-item。
