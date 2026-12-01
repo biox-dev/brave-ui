@@ -290,6 +290,22 @@ export const updateAgentConversationTitle = (id: string, title: string): void =>
 };
 
 /**
+ * 直接写入某会话的资源类型缓存（编辑会话结果 / 实时推送后使用）。
+ */
+export const setAgentSessionResources = (
+  id: string,
+  resources: AgentSessionResourceType[]
+): void => {
+  if (!id) {
+    return;
+  }
+  const next = resources ?? [];
+  useAgentConversationStore.setState((state) => ({
+    resources: { ...state.resources, [id]: next },
+  }));
+};
+
+/**
  * 重新拉取一个会话的**会话本体**并回填资源类型（后端推送 agent-session-resource 时使用）。
  *
  * 走 `/agent/session/meta`：后端只查会话表、不查消息表，也不返回历史消息 / 参与者；
@@ -305,16 +321,15 @@ export const refreshAgentSessionResources = async (id: string): Promise<void> =>
     if (!session?.id) {
       return;
     }
-    useAgentConversationStore.setState((state) => {
-      const next: Partial<AgentConversationStore> = {
-        resources: { ...state.resources, [session.id]: session.resources ?? [] },
-      };
-      const title = (session.title ?? "").trim();
-      if (title && state.titles[session.id] !== title) {
-        next.titles = { ...state.titles, [session.id]: title };
-      }
-      return next;
-    });
+    setAgentSessionResources(session.id, session.resources ?? []);
+    const title = (session.title ?? "").trim();
+    if (title) {
+      useAgentConversationStore.setState((state) =>
+        state.titles[session.id] === title
+          ? {}
+          : { titles: { ...state.titles, [session.id]: title } }
+      );
+    }
   } catch {
     // 错误由全局拦截器提示。
   }

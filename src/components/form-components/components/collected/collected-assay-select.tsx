@@ -27,6 +27,10 @@ export const FileSelect: FC<any> = ({
   resolver,
   groupField: groupField_,
   analysisResultId,
+  // io_schema 里 `multiple: true` 才允许多选文件。选中多个文件时不再渲染
+  // 列 / sheet 选择器（直接把整张表作为输入），`request_param.<name>.file`
+  // 变成 id 数组。
+  multiple = false,
 }) => {
   const [options, setOptions] = useState<any>([]);
   const [collectFiles, setCollectFiles] = useState<any>([]);
@@ -59,11 +63,31 @@ export const FileSelect: FC<any> = ({
 
   const groupField = Form.useWatch(group, form);
   const groupFormValues = Form.useWatch(basePath, form);
-  const selectCollectFile = Form.useWatch([...name_, "file"], form);
+  const selectCollectFileValue = Form.useWatch([...name_, "file"], form);
   const selectSheet = Form.useWatch([...basePath, "sheet"], form);
+
+  // 值可能是单个 id（老数据 / 上游绑定）或多选后的 id 数组，统一成数组处理。
+  const selectedFileIds: any[] = (
+    Array.isArray(selectCollectFileValue)
+      ? selectCollectFileValue
+      : selectCollectFileValue != null && selectCollectFileValue !== ""
+        ? [selectCollectFileValue]
+        : []
+  ).filter((id: any) => id != null && id !== "");
+  // 选中多个文件时不再需要列 / sheet：后端会把每个文件解析成一条记录。
+  const isMultiFile = selectedFileIds.length > 1;
+  const selectCollectFile = selectedFileIds[0];
   const selectedFile = Array.isArray(data)
     ? data.find((it: any) => it.id == selectCollectFile)
     : undefined;
+
+  // 开启多选后，存量单个 id 要补成数组，否则 antd Select（mode=multiple）显示为空。
+  useEffect(() => {
+    if (!multiple) return;
+    if (selectCollectFileValue == null || selectCollectFileValue === "") return;
+    if (Array.isArray(selectCollectFileValue)) return;
+    form.setFieldValue([...name_, "file"], [selectCollectFileValue]);
+  }, [multiple, selectCollectFileValue, form, name_]);
 
   useEffect(() => {
     if (data && Array.isArray(data)) {
@@ -101,7 +125,7 @@ export const FileSelect: FC<any> = ({
     setSheetNames([]);
     setColumnsLoading(false);
 
-    if (!selectCollectFile || !Array.isArray(data)) return;
+    if (!selectCollectFile || isMultiFile || !Array.isArray(data)) return;
 
     const fileObj = data.find((it: any) => it.id == selectCollectFile);
     if (!fileObj) return;
@@ -130,7 +154,7 @@ export const FileSelect: FC<any> = ({
     return () => {
       cancelled = true;
     };
-  }, [data, selectCollectFile]);
+  }, [data, selectCollectFile, isMultiFile]);
 
   // 根据已获取的列构建下拉选项：Excel 需要先确定 sheet（保留上次选择或退回第一个）。
   useEffect(() => {
@@ -222,7 +246,10 @@ export const FileSelect: FC<any> = ({
         { width: 900, title: `${label} Files` }
       );
       if (selected?.id != null) {
-        form.setFieldValue([...basePath, "file"], selected.id);
+        form.setFieldValue(
+          [...basePath, "file"],
+          multiple ? [selected.id] : selected.id
+        );
       }
     } catch {
       // user cancelled
@@ -236,7 +263,7 @@ export const FileSelect: FC<any> = ({
     ["xlsx", "xlsm", "xls"].includes(
       String(selectedFile?.format ?? "").toLowerCase().trim()
     );
-  const showSheetField = excelSelected || sheetNames.length > 0;
+  const showSheetField = !isMultiFile && (excelSelected || sheetNames.length > 0);
 
   return (
     <>
@@ -244,7 +271,12 @@ export const FileSelect: FC<any> = ({
       <Form.Item label={`${label} File`}>
         <Space.Compact style={{ width: "100%" }}>
           <Form.Item name={[name, "file"]} rules={rules} noStyle>
-            <Select options={collectFiles}></Select>
+            <Select
+              options={collectFiles}
+              mode={multiple ? "multiple" : undefined}
+              allowClear
+              placeholder={multiple ? "Select one or more files" : undefined}
+            ></Select>
           </Form.Item>
           <Button
             icon={<TableOutlined />}
@@ -280,27 +312,30 @@ export const FileSelect: FC<any> = ({
         Array.isArray(columns) &&
         columns.map((item: any, index: any) => (
           <div key={index}>
-            <Form.Item
-              label={`${item} Columns`}
-              name={[name, item]}
-              rules={[
-                {
-                  required: columns_rules[index] ? true : false,
-                  message: "This field cannot be empty!",
-                },
-              ]}
-            >
-              <Select
-                showSearch
-                allowClear
-                loading={columnsLoading}
-                mode={modes[index] ? "multiple" : undefined}
-                filterOption={(input: any, option: any) =>
-                  (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-                }
-                options={options}
-              ></Select>
-            </Form.Item>
+            {/* 多选文件时整表输入，不再逐列指定 */}
+            {!isMultiFile && (
+              <Form.Item
+                label={`${item} Columns`}
+                name={[name, item]}
+                rules={[
+                  {
+                    required: columns_rules[index] ? true : false,
+                    message: "This field cannot be empty!",
+                  },
+                ]}
+              >
+                <Select
+                  showSearch
+                  allowClear
+                  loading={columnsLoading}
+                  mode={modes[index] ? "multiple" : undefined}
+                  filterOption={(input: any, option: any) =>
+                    (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                  }
+                  options={options}
+                ></Select>
+              </Form.Item>
+            )}
 
             {groups && groups[index] != 0 && (
               <Form.Item label={`${item} Group Name`} name={[name, `${item}_group`]}>

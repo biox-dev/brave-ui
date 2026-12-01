@@ -352,6 +352,16 @@ export const getSessionMetaApi = (id: string) => {
   return http.get<AgentConversationItem>("/agent/session/meta", { params: { id } });
 };
 
+// 编辑会话结果：整体替换会话的资源类型列表（空数组表示清空）。
+//
+// 后端只写 resources 一列，并向在线前端推送刷新事件；返回更新后的会话本体。
+export const updateAgentSessionResourcesApi = (
+  id: string,
+  resources: AgentSessionResourceType[]
+) => {
+  return http.post<AgentConversationItem>("/agent/session/resources", { id, resources });
+};
+
 // Fork 会话：把源会话的历史复制成一个新的独立会话，源会话不变。
 // up_to_seq 指定只复制到该消息（含）为止的历史，用于「从某条消息处分叉」。
 export const forkConversationApi = (

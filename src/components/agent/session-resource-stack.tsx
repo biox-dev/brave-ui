@@ -1,7 +1,10 @@
-import { FC, useEffect, useMemo } from 'react';
-import { Button, Empty, Tooltip } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
-import type { AgentSessionResourceType } from '@/api/agent';
+import { FC, useEffect, useMemo, useState } from 'react';
+import { Button, Checkbox, Empty, Modal, Space, Tooltip } from 'antd';
+import { EditOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  updateAgentSessionResourcesApi,
+  type AgentSessionResourceType,
+} from '@/api/agent';
 import PanelLayout from '@/components/common/panel-layout';
 import ViewResolver from '@/core/ui-renderer/ViewResolver';
 import SiderStackLayout, {
@@ -10,8 +13,10 @@ import SiderStackLayout, {
 import { useSiderStackCollapsed } from '@/components/layout-sider/use-sider-stack-collapsed';
 import { useComponentStore } from '@/event-bus/stores/components';
 import { useI18n } from '@/hooks/useI18n';
+import { getGlobalMessage } from '@/hooks/useGlobalMessage';
 import {
   refreshAgentSessionResources,
+  setAgentSessionResources,
   useAgentConversationStore,
 } from '@/components/agent/agent-conversation-store';
 
@@ -42,6 +47,22 @@ const SECTIONS: {
   { resourceType: 'analysis_node', view: 'analysisNodeList' },
   { resourceType: 'project_report', view: 'projectReport' },
 ];
+
+/** 资源类型的展示名（编辑会话结果时展示全部可选分区）。 */
+const RESOURCE_TYPE_LABELS: Record<
+  AgentSessionResourceType,
+  { zh: string; en: string }
+> = {
+  plan: { zh: '分析方案', en: 'Plan' },
+  script: { zh: '脚本', en: 'Scripts' },
+  workflow: { zh: '工作流', en: 'Workflows' },
+  analysis: { zh: '分析运行', en: 'Analysis runs' },
+  analysis_node: { zh: '分析节点', en: 'Analysis nodes' },
+  project_report: { zh: '项目报告', en: 'Reports' },
+};
+
+/** 全部可选资源类型（顺序与分区展示顺序一致）。 */
+const ALL_RESOURCE_TYPES = SECTIONS.map((section) => section.resourceType);
 
 /** ViewResolver 的强类型联合在运行期就是「视图名 + props」，这里放宽成字符串。 */
 type ResourceViewProps = {
@@ -77,6 +98,16 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
   onClose,
 }) => {
   const { locale } = useI18n();
+
+  // 「编辑会话结果」弹窗：草稿资源类型只在点保存时写回后端。
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [draftResources, setDraftResources] = useState<AgentSessionResourceType[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  // 切换会话 / 进入 New Chat 时关闭编辑弹窗，避免把旧会话的草稿写到新会话。
+  useEffect(() => {
+    setEditorOpen(false);
+  }, [sessionId]);
 
   const [collapsedKeys, setCollapsedKeys] = useSiderStackCollapsed(
     STACK_COLLAPSED_STORAGE_KEY,
@@ -156,36 +187,102 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
       ? 'No results'
       : '暂无结果';
   const refreshLabel = locale === 'en_US' ? 'Refresh' : '刷新';
+  const editLabel = locale === 'en_US' ? 'Edit results' : '编辑会话结果';
+
+  const openEditor = () => {
+    setDraftResources([...resourceTypes]);
+    setEditorOpen(true);
+  };
+
+  const saveResources = async () => {
+    if (!sessionId) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await updateAgentSessionResourcesApi(sessionId, draftResources);
+      setAgentSessionResources(sessionId, res.data.resources ?? []);
+      setEditorOpen(false);
+      getGlobalMessage()?.success(
+        locale === 'en_US' ? 'Session results updated' : '会话结果已更新',
+      );
+    } catch {
+      // 错误由全局拦截器提示。
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <PanelLayout
-      title={title}
-      extra={
-        <Tooltip title={refreshLabel}>
-          <Button
-            type="text"
-            size="small"
-            icon={<ReloadOutlined />}
-            aria-label={refreshLabel}
-            disabled={!sessionId || cleared}
-            onClick={() => sessionId && void refreshAgentSessionResources(sessionId)}
+    <>
+      <PanelLayout
+        title={title}
+        extra={
+          <Space size={2}>
+            <Tooltip title={editLabel}>
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined />}
+                aria-label={editLabel}
+                disabled={!sessionId || cleared}
+                onClick={openEditor}
+              />
+            </Tooltip>
+            <Tooltip title={refreshLabel}>
+              <Button
+                type="text"
+                size="small"
+                icon={<ReloadOutlined />}
+                aria-label={refreshLabel}
+                disabled={!sessionId || cleared}
+                onClick={() => sessionId && void refreshAgentSessionResources(sessionId)}
+              />
+            </Tooltip>
+          </Space>
+        }
+        onClose={onClose}
+        closeLabel={locale === 'en_US' ? 'Close panel' : '关闭面板'}
+      >
+        {stackSections.length === 0 ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
+        ) : (
+          <SiderStackLayout
+            sections={stackSections}
+            collapsedKeys={collapsedKeys}
+            onCollapsedKeysChange={setCollapsedKeys}
+            resizeLabel={locale === 'en_US' ? 'Resize panels' : '调整面板高度'}
           />
-        </Tooltip>
-      }
-      onClose={onClose}
-      closeLabel={locale === 'en_US' ? 'Close panel' : '关闭面板'}
-    >
-      {stackSections.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
-      ) : (
-        <SiderStackLayout
-          sections={stackSections}
-          collapsedKeys={collapsedKeys}
-          onCollapsedKeysChange={setCollapsedKeys}
-          resizeLabel={locale === 'en_US' ? 'Resize panels' : '调整面板高度'}
-        />
-      )}
-    </PanelLayout>
+        )}
+      </PanelLayout>
+      <Modal
+        title={editLabel}
+        open={editorOpen}
+        onOk={saveResources}
+        onCancel={() => setEditorOpen(false)}
+        confirmLoading={saving}
+        okText={locale === 'en_US' ? 'Save' : '保存'}
+        cancelText={locale === 'en_US' ? 'Cancel' : '取消'}
+      >
+        <Checkbox.Group
+          value={draftResources}
+          onChange={(values) =>
+            setDraftResources(values as AgentSessionResourceType[])
+          }
+          style={{ width: '100%' }}
+        >
+          <Space direction="vertical">
+            {ALL_RESOURCE_TYPES.map((resourceType) => (
+              <Checkbox key={resourceType} value={resourceType}>
+                {locale === 'en_US'
+                  ? RESOURCE_TYPE_LABELS[resourceType].en
+                  : RESOURCE_TYPE_LABELS[resourceType].zh}
+              </Checkbox>
+            ))}
+          </Space>
+        </Checkbox.Group>
+      </Modal>
+    </>
   );
 };
 

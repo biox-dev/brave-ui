@@ -54,6 +54,21 @@ export const IoEditor: PropEditor = ({ item, set, patch }) => {
           />
         </Field>
       </Row>
+      {/* 只有 FileSelect 支持多文件：选中多个文件时不再渲染列选择器，
+          request_param 的 file 变成 id 数组，后端会为每个文件各解析一条记录。 */}
+      {item.type === "FileSelect" && (
+        <Row gutter={12}>
+          <Field label="multiple" span={8}>
+            <Flex align="center" gap={8}>
+              <Switch
+                size="small"
+                checked={!!item.multiple}
+                onChange={(v) => set("multiple", v)}
+              />
+            </Flex>
+          </Field>
+        </Row>
+      )}
     </>
   );
 };
