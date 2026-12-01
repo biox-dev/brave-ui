@@ -10,9 +10,8 @@ import {
 import { BranchesOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button, Empty, Space, Table, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { FC, useCallback, useEffect, useMemo, useState } from "react";
+import { FC, useCallback, useEffect, useState } from "react";
 import SiderPanelLayout from "../common/sider-panel-layout";
-import { filterBySession } from "../common/session-filter";
 
 const { Text } = Typography;
 
@@ -55,14 +54,15 @@ const PlanTablePage: FC<PlanTablePageProps> = ({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const resp = await listPlanApi();
+      // 会话过滤交给后端 SQL：只请求本会话创建的计划。
+      const resp = await listPlanApi(sessionId);
       setPlans(Array.isArray(resp.data) ? resp.data : []);
     } catch {
       // 错误提示由 http 拦截器统一展示。
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sessionId]);
 
   useEffect(() => {
     if (!collapsed) {
@@ -70,10 +70,7 @@ const PlanTablePage: FC<PlanTablePageProps> = ({
     }
   }, [collapsed, load]);
 
-  const data = useMemo(
-    () => filterBySession(plans, sessionId),
-    [plans, sessionId],
-  );
+  const data = plans;
 
   const columns: ColumnsType<AgentPlanSummary> = [
     {

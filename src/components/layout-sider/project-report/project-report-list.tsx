@@ -2,6 +2,7 @@ import {
   deleteProjectReportApi,
   pageProjectReportApi,
   type ProjectReport,
+  type ProjectReportPageRequest,
 } from "@/api/project";
 import { LazyListFooter, LazyListSearch, LazyListSentinel, useLazyList } from "@/components/common/lazy-list";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
@@ -22,7 +23,6 @@ import { useSelector } from "react-redux";
 import { invoke } from "@/core/ui-system/invokeV2";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
-import { filterBySession } from "../common/session-filter";
 
 /** 报告的人类可读名称。 */
 const reportDisplayName = (report: ProjectReport) => report.title || `Untitled-${report.id}`;
@@ -126,12 +126,11 @@ const ProjectReportList: FC<ProjectReportListProps> = ({
     setKeyword,
     reload,
     sentinelRef,
-  } = useLazyList<ProjectReport>({
+  } = useLazyList<ProjectReport, ProjectReportPageRequest>({
     fetcher: (payload) =>
-      pageProjectReportApi(payload).then((response) => {
-        const result = response.data;
-        return { ...result, data: filterBySession(result.data, sessionId) };
-      }),
+      pageProjectReportApi(payload).then((response) => response.data),
+    // 会话过滤交给后端 SQL：只请求本会话创建的报告。
+    query: sessionId ? { session_id: sessionId } : undefined,
     pageSize: 10,
     scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。

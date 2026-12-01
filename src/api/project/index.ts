@@ -220,6 +220,8 @@ export interface ProjectReportPageRequest {
 	page_size?: number;
 	/** 统一关键字搜索（后端 types.Pagination.Keyword，命中报告标题）。 */
 	keyword?: string;
+	/** 只返回指定 Agent 会话创建的报告（不传则不过滤）。 */
+	session_id?: string;
 }
 
 export interface UploadProjectReportImageResponse {
@@ -306,7 +308,11 @@ export const getProjectReportFileHtmlApi = (reportId: string, inlineImages = tru
 
 // ---------- Agent plan (计划) ----------
 
-export const listPlanApi = () => http.get<AgentPlanSummary[]>("/project/list-plan")
+// listPlanApi 查询当前项目的计划列表；传入 sessionId 时只返回该会话创建的计划。
+export const listPlanApi = (sessionId?: string) =>
+        http.get<AgentPlanSummary[]>("/project/list-plan", {
+                params: sessionId ? { session_id: sessionId } : undefined,
+        })
 export const getPlanDetailApi = (id: string) =>
         http.get<AgentPlan>(`/project/plan-detail?id=${encodeURIComponent(id)}`)
 export const savePlanApi = (payload: SavePlanRequest) =>

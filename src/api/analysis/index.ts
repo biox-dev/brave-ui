@@ -67,6 +67,8 @@ export interface AnalysisNodeItem {
 export interface AnalysisNodePageQuery {
 	script_id?: string;
 	analysis_id?: string;
+	/** 只返回指定 Agent 会话创建的节点（不传则不过滤）。 */
+	session_id?: string;
 }
 
 export const pageAnalysisNodeByProjectApi = (payload: PageRequest<AnalysisNodePageQuery>) => {
@@ -117,6 +119,8 @@ export interface AnalysisItem {
 
 export interface AnalysisPageQuery {
 	id?: string;
+	/** 只返回指定 Agent 会话创建的分析运行（不传则不过滤）。 */
+	session_id?: string;
 	analysis_id?: string;
 	analysis_name?: string;
 	workflow_id?: string;

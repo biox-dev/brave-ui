@@ -44,6 +44,8 @@ export interface ScriptItem {
 export interface ScriptPageQuery {
 	id?: string;
 	ids?: string[];
+	/** 只返回指定 Agent 会话创建的脚本（不传则不过滤）。 */
+	session_id?: string;
 	script_id?: string;
 	name?: string;
 	script_type?: string;
@@ -96,6 +98,8 @@ export interface WorkflowItem {
 export interface WorkflowPageQuery {
 	id?: number;
 	ids?: number[];
+	/** 只返回指定 Agent 会话创建的工作流（不传则不过滤）。 */
+	session_id?: string;
 	workflow_id?: string;
 	name?: string;
 	category?: string;

@@ -17,7 +17,6 @@ import { useLocation, useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import AskAgentButton from "../common/ask-agent-button";
 import SiderPanelLayout from "../common/sider-panel-layout";
-import { filterBySession } from "../common/session-filter";
 
 const statusColor = (status: string) => {
   switch (status) {
@@ -167,11 +166,10 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
         page_size,
         ...(kw ? { keyword: kw } : {}),
         query: rest,
-      }).then((response) => {
-        const result = response.data;
-        return { ...result, data: filterBySession(result.data, sessionId) };
-      });
+      }).then((response) => response.data);
     },
+    // 会话过滤交给后端 SQL：只请求本会话创建的分析运行。
+    query: sessionId ? { session_id: sessionId } : undefined,
     pageSize: 20,
     scopeKey: `${projectId}:${sessionId ?? ""}`,
     // 纵向堆叠折叠时只保留标题栏：停止列表请求，展开后自动恢复。
