@@ -11,7 +11,7 @@ import { useSiderStackCollapsed } from '@/components/layout-sider/use-sider-stac
 import { useComponentStore } from '@/event-bus/stores/components';
 import { useI18n } from '@/hooks/useI18n';
 import {
-  refreshAgentConversationResources,
+  refreshAgentSessionResources,
   useAgentConversationStore,
 } from '@/components/agent/agent-conversation-store';
 
@@ -97,7 +97,7 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
     );
   });
 
-  // Agent 创建资源后后端推 component.invoke：重新拉一次会话详情刷新资源类型。
+  // Agent 创建资源后后端推 component.invoke：只重新拉一次会话本体（不含消息）刷新资源类型。
   // 注册不依赖 active（折叠期间也要更新缓存），折叠时只跳过即时请求。
   const { register, unregister } = useComponentStore();
   useEffect(() => {
@@ -109,7 +109,7 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
         if (!active) {
           return;
         }
-        void refreshAgentConversationResources(sessionId);
+        void refreshAgentSessionResources(sessionId);
       },
     };
     register(REALTIME_CATEGORY, sessionId, instance);
@@ -119,7 +119,7 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
   // 展开面板时补拉一次：折叠期间收到的推送可能被跳过。
   useEffect(() => {
     if (active && sessionId) {
-      void refreshAgentConversationResources(sessionId);
+      void refreshAgentSessionResources(sessionId);
     }
   }, [active, sessionId]);
 
@@ -168,7 +168,7 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
             icon={<ReloadOutlined />}
             aria-label={refreshLabel}
             disabled={!sessionId || cleared}
-            onClick={() => sessionId && void refreshAgentConversationResources(sessionId)}
+            onClick={() => sessionId && void refreshAgentSessionResources(sessionId)}
           />
         </Tooltip>
       }

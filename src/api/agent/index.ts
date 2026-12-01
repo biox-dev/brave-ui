@@ -344,6 +344,14 @@ export const getConversationApi = (id: string, params?: AgentConversationGetQuer
   });
 };
 
+// 获取会话本体（不含历史消息）。
+//
+// 只返回会话对象（标题 / 当前任务状态 / resources 等），后端不查询消息表；
+// 会话结果面板只需要 resources，用它刷新比拉一页消息更轻。
+export const getSessionMetaApi = (id: string) => {
+  return http.get<AgentConversationItem>("/agent/session/meta", { params: { id } });
+};
+
 // Fork 会话：把源会话的历史复制成一个新的独立会话，源会话不变。
 // up_to_seq 指定只复制到该消息（含）为止的历史，用于「从某条消息处分叉」。
 export const forkConversationApi = (

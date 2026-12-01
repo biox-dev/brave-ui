@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import {
   deleteConversationApi,
-  getConversationApi,
+  getSessionMetaApi,
   pageConversationApi,
   type AgentConversationItem,
   type AgentSessionResourceType,
@@ -290,17 +290,31 @@ export const updateAgentConversationTitle = (id: string, title: string): void =>
 };
 
 /**
- * 重新拉取一个会话的详情并回填资源类型（后端推送 agent-session-resource 时使用）。
+ * 重新拉取一个会话的**会话本体**并回填资源类型（后端推送 agent-session-resource 时使用）。
  *
- * 只取一页消息（limit=1），不关心历史消息，只为拿到 Session.Resources。
+ * 走 `/agent/session/meta`：后端只查会话表、不查消息表，也不返回历史消息 / 参与者；
+ * 这里只更新 `resources`（以及变化的标题），不会覆盖已有的参与者 / 列表缓存。
  */
-export const refreshAgentConversationResources = async (id: string): Promise<void> => {
+export const refreshAgentSessionResources = async (id: string): Promise<void> => {
   if (!id) {
     return;
   }
   try {
-    const res = await getConversationApi(id, { limit: 1 });
-    upsertConversation(res.data);
+    const res = await getSessionMetaApi(id);
+    const session = res.data;
+    if (!session?.id) {
+      return;
+    }
+    useAgentConversationStore.setState((state) => {
+      const next: Partial<AgentConversationStore> = {
+        resources: { ...state.resources, [session.id]: session.resources ?? [] },
+      };
+      const title = (session.title ?? "").trim();
+      if (title && state.titles[session.id] !== title) {
+        next.titles = { ...state.titles, [session.id]: title };
+      }
+      return next;
+    });
   } catch {
     // 错误由全局拦截器提示。
   }
