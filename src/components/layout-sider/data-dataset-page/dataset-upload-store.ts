@@ -19,6 +19,8 @@ export const uploadFileKey = (file: File) => `${file.name}:${file.size}:${file.l
 export interface DatasetUploadSession {
   dataset_id: string;
   dataset_name: string;
+  /** 目标目录行 id（go_file.id）；"0" = 数据集根目录。 */
+  parent_id: string;
   files: File[];
   statuses: Record<string, UploadStatus>;
   uploading: boolean;
@@ -31,8 +33,11 @@ export interface DatasetUploadSession {
 
 type DatasetUploadStore = {
   sessions: Record<string, DatasetUploadSession>;
-  /** 确保会话存在（重新打开弹窗时复用已有会话）。 */
-  ensure: (datasetId: string, datasetName?: string) => void;
+  /**
+   * 确保会话存在（重新打开弹窗时复用已有会话）。`parentId` 是本次上传的目标
+   * 目录：上传中不动（进度不能丢），空闲时切换目录会清空旧目录的待传文件。
+   */
+  ensure: (datasetId: string, datasetName?: string, parentId?: string) => void;
   /** 追加待上传文件（按 fileKey 去重）。 */
   addFiles: (datasetId: string, files: File[]) => void;
   /** 从待上传列表移除一个文件。 */
@@ -164,7 +169,7 @@ export const useDatasetUploadStore = create<DatasetUploadStore>((set, get) => {
         setStatus(datasetId, key, "uploading");
         try {
           await uploadFileToDatasetApi(
-            { dataset_id: datasetId, file },
+            { dataset_id: session.dataset_id, parent_id: session.parent_id, file },
             (value) => {
               loaded[key] = Math.round((file.size * value) / 100);
               updatePercent();
@@ -245,19 +250,40 @@ export const useDatasetUploadStore = create<DatasetUploadStore>((set, get) => {
   return {
     sessions: {},
 
-    ensure: (datasetId, datasetName) => {
+    ensure: (datasetId, datasetName, parentId = "0") => {
       set((state) => {
         const current = state.sessions[datasetId];
         if (current) {
-          if (datasetName && datasetName !== current.dataset_name) {
-            return {
-              sessions: {
-                ...state.sessions,
-                [datasetId]: { ...current, dataset_name: datasetName },
-              },
-            };
+          // 上传中不动会话（进度 / 在途请求不能丢）；空闲时切换目录则清空旧目录的待传文件。
+          if (current.uploading) {
+            if (datasetName && datasetName !== current.dataset_name) {
+              return {
+                sessions: {
+                  ...state.sessions,
+                  [datasetId]: { ...current, dataset_name: datasetName },
+                },
+              };
+            }
+            return state;
           }
-          return state;
+          if (current.parent_id === parentId && (!datasetName || datasetName === current.dataset_name)) {
+            return state;
+          }
+          return {
+            sessions: {
+              ...state.sessions,
+              [datasetId]: {
+                ...current,
+                dataset_name: datasetName ?? current.dataset_name,
+                parent_id: parentId,
+                files: [],
+                statuses: {},
+                completed: false,
+                percent: 0,
+                succeeded: 0,
+              },
+            },
+          };
         }
         return {
           sessions: {
@@ -265,6 +291,7 @@ export const useDatasetUploadStore = create<DatasetUploadStore>((set, get) => {
             [datasetId]: {
               dataset_id: datasetId,
               dataset_name: datasetName ?? "",
+              parent_id: parentId,
               files: [],
               statuses: {},
               uploading: false,
@@ -281,7 +308,10 @@ export const useDatasetUploadStore = create<DatasetUploadStore>((set, get) => {
       if (files.length === 0) {
         return;
       }
-      get().ensure(datasetId);
+      // 会话通常已由 ensure(...) 建好（带目标目录）；缺失时按根目录建一个。
+      if (!get().sessions[datasetId]) {
+        get().ensure(datasetId);
+      }
       set((state) => {
         const current = state.sessions[datasetId];
         if (!current) {

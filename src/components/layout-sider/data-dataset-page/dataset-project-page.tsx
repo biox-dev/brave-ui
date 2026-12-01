@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { useSelector } from "react-redux";
-import { Breadcrumb, Button, Empty, Flex, Modal, Popconfirm, Table, Tag, Tooltip, Typography } from "antd";
+import { Breadcrumb, Button, Empty, Flex, Input, Modal, Popconfirm, Table, Tag, Tooltip, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ArrowLeftOutlined,
@@ -21,9 +21,9 @@ import { useLocation, useNavigate } from "react-router";
 import { LazyListFooter, LazyListSearch, LazyListSentinel, useLazyList } from "@/components/common/lazy-list";
 import {
   addSharedDatasetToProjectApi,
+  createDatasetDirApi,
   deleteDatasetApi,
   deleteFileApi,
-  ensureDatasetDirApi,
   importDatasetDirFilesApi,
   listDatasetFilesApi,
   pageDatasetByProjectApi,
@@ -151,7 +151,7 @@ const toDatasetItem = (info?: DatasetPathInfo | null): DatasetItem | undefined =
  * - 其它页面：路由跳转到 /dataset-file/:id（文件查看详情页）。
  *
  * 不做格式判断，任何文件都能打开：表格 / 文本直接预览，二进制格式显示不可预览提示。
- * `file_id` 是 go_file 主键（`id` 是 go_dataset_file 关联行），预览接口与路由 :id 都用它。
+ * `file_id` 是 go_file 主键（`id` 现在也是 go_file 主键，关联表已移除），预览接口与路由 :id 都用它。
  */
 const buildDatasetFileTarget = (file: DatasetFileItem): WorkspaceOpenTarget => ({
   view: "filePreview",
@@ -174,11 +174,13 @@ const buildDatasetFileTarget = (file: DatasetFileItem): WorkspaceOpenTarget => (
 interface DatasetUploadButtonProps {
   datasetId: string;
   datasetName: string;
+  /** 上传目标目录行（go_file.id）；"0" = 数据集根目录。 */
+  parentId: string;
   /** 至少上传成功一个文件后刷新文件列表。 */
   onUploaded: () => void;
 }
 
-const DatasetUploadButton = ({ datasetId, datasetName, onUploaded }: DatasetUploadButtonProps) => {
+const DatasetUploadButton = ({ datasetId, datasetName, parentId, onUploaded }: DatasetUploadButtonProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const uploading = useDatasetUploadStore(
     (state) => state.sessions[datasetId]?.uploading ?? false
@@ -188,25 +190,28 @@ const DatasetUploadButton = ({ datasetId, datasetName, onUploaded }: DatasetUplo
   const openDialog = (files?: File[]) => {
     // 回调每次打开都刷新，保证上传完成时刷新的是当前列表。
     setUploadCallback(datasetId, onUploaded);
+    // 上传目标固定为当前打开的目录（parentId 变化时 ensure 会重置待传列表）。
+    useDatasetUploadStore.getState().ensure(datasetId, datasetName, parentId);
     if (files?.length) {
       useDatasetUploadStore.getState().addFiles(datasetId, files);
-    } else {
-      useDatasetUploadStore.getState().ensure(datasetId, datasetName);
     }
 
-    // 同一个数据集的弹窗已经打开时不再重复打开（只把文件追加进会话）。
+    // 同一个数据集同一目录的弹窗已经打开时不再重复打开（只把文件追加进会话）。
     const alreadyOpen = useUIStore
       .getState()
       .stack.some(
         (item) =>
-          item.visible && item.view === "datasetFileUpload" && item.params?.dataset_id === datasetId
+          item.visible &&
+          item.view === "datasetFileUpload" &&
+          item.params?.dataset_id === datasetId &&
+          (item.params?.parent_id ?? "0") === parentId
       );
     if (alreadyOpen) {
       return;
     }
 
     invoke.datasetFileUpload.open(
-      { dataset_id: datasetId, dataset_name: datasetName, onUploaded },
+      { dataset_id: datasetId, dataset_name: datasetName, parent_id: parentId, onUploaded },
       { title: `Upload to ${datasetName}`, width: 560, footer: null, maskClosable: false }
     );
   };
@@ -682,36 +687,37 @@ const DatasetListPanel = ({
 // 数据集内的文件列表（第二级）
 // ---------------------------------------------------------------------------
 
-// /data/dataset/files 一次返回该数据集的全部文件（后端不分页），这里先在本地按
-// parent_id 取「当前目录的直接子项」，再做关键字过滤 + 分页切片：既保留滚动懒加载
-// 体验，又保证同一数据集只请求一次（进入子目录只是换过滤条件，不再打接口）。
-// 缓存放在调用方的 ref 里，刷新时清空即可重新拉取。
+// /data/dataset/files 按 parent_id 只返回当前目录的直接子项（后端不做分页），
+// 这里在本地做关键字过滤 + 分页切片：既保留滚动懒加载体验，又避免一次拉取整个
+// 数据集。每个目录的结果缓存在调用方的 ref 里（同一目录来回切换不重复请求），
+// 刷新时清空缓存重新拉取。
 const createDatasetFilesFetcher = (
   datasetId: string,
   parentId: string,
-  cache: { current: Promise<DatasetFileItem[]> | null }
+  cache: { current: Map<string, Promise<DatasetFileItem[]>> }
 ) => {
   return (payload: PageRequest<DatasetFilePageQuery>): Promise<PageResponse<DatasetFileItem>> => {
-    if (!cache.current) {
-      const request = listDatasetFilesApi({ dataset_id: datasetId }).then((response) => response.data ?? []);
-      cache.current = request;
+    let request = cache.current.get(parentId);
+    if (!request) {
+      request = listDatasetFilesApi({ dataset_id: datasetId, parent_id: parentId }).then(
+        (response) => response.data ?? []
+      );
+      cache.current.set(parentId, request);
       // 请求失败时不缓存，下次重试仍会真正发起请求。
       void request.catch(() => {
-        if (cache.current === request) cache.current = null;
+        if (cache.current.get(parentId) === request) cache.current.delete(parentId);
       });
     }
 
-    return cache.current.then((all) => {
-      // parent_id 为 "0" 的是数据集根目录（第一级）；目录行自身的 file_id 即子项的 parent_id。
-      const inFolder = all.filter((file) => String(file.parent_id ?? "0") === parentId);
+    return request.then((all) => {
       const keyword = payload.keyword?.trim().toLowerCase();
       const matched = keyword
-        ? inFolder.filter((file) =>
+        ? all.filter((file) =>
             [file.file_name, file.file_id, file.path, file.role].some((value) =>
               String(value ?? "").toLowerCase().includes(keyword)
             )
           )
-        : inFolder;
+        : all;
       const page = payload.page ?? 1;
       const size = payload.page_size ?? 20;
       const start = (page - 1) * size;
@@ -769,12 +775,16 @@ const DatasetFilesPanel = ({
     const match = location.pathname.match(/\/dataset-file\/([^/]+)/);
     return match ? decodeURIComponent(match[1]) : undefined;
   }, [location.pathname]);
-  // 非分页接口的本地缓存（进入数据集只请求一次），刷新时清空。
-  const cacheRef = useRef<Promise<DatasetFileItem[]> | null>(null);
-  // 版本号：上传 / 编辑 / 删除后自增，触发列表重新拉取。
+  // 每个目录的文件列表缓存（按 parent_id），进入数据集 / 切换目录只请求该目录。
+  const cacheRef = useRef<Map<string, Promise<DatasetFileItem[]>>>(new Map());
+  // 版本号：上传 / 编辑 / 删除 / 新建目录后自增，触发列表重新拉取。
   const [version, setVersion] = useState(0);
   // 正在导入目录文件：按钮显示 loading。
   const [importing, setImporting] = useState(false);
+  // 新建文件夹弹窗。
+  const [createDirOpen, setCreateDirOpen] = useState(false);
+  const [newDirName, setNewDirName] = useState("");
+  const [creatingDir, setCreatingDir] = useState(false);
   // 目录栈：已进入的目录行，最后一个是当前目录；空表示数据集根目录（parent_id = 0）。
   const [dirStack, setDirStack] = useState<DatasetFileItem[]>([]);
   const currentParentId = dirStack.length > 0 ? String(dirStack[dirStack.length - 1].file_id) : "0";
@@ -803,7 +813,7 @@ const DatasetFilesPanel = ({
   });
 
   const refresh = () => {
-    cacheRef.current = null;
+    cacheRef.current.clear();
     setVersion((value) => value + 1);
   };
   const isFetching = loading || loadingMore;
@@ -844,13 +854,25 @@ const DatasetFilesPanel = ({
     }
   };
 
-  const handleEnsureDir = async () => {
+  // 在当前目录（parent_id）下新建文件夹：后端创建物理目录 + is_dir=true 的 go_file。
+  const handleCreateDir = async () => {
+    const name = newDirName.trim();
+    if (!name) {
+      message.warning("Folder name is required");
+      return;
+    }
+
+    setCreatingDir(true);
     try {
-      const response = await ensureDatasetDirApi({ id: dataset.id });
-      const dirPath = response.data?.path;
-      message.success(dirPath ? `Dataset dir ready: ${dirPath}` : "Dataset dir ready");
+      await createDatasetDirApi({ dataset_id: dataset.id, parent_id: currentParentId, name });
+      message.success(`Folder created: ${name}`);
+      setCreateDirOpen(false);
+      setNewDirName("");
+      refresh();
     } catch {
-      message.error("Failed to create dataset dir");
+      message.error("Failed to create folder");
+    } finally {
+      setCreatingDir(false);
     }
   };
 
@@ -1002,13 +1024,13 @@ const DatasetFilesPanel = ({
             placeholder="Search files"
             className="project-report-panel-search"
           />
-          <Tooltip title="Create Dir">
+          <Tooltip title="New Folder">
             <Button
               type="text"
               size="small"
               icon={<FolderAddOutlined />}
-              aria-label="Create Dir"
-              onClick={handleEnsureDir}
+              aria-label="New Folder"
+              onClick={() => setCreateDirOpen(true)}
             />
           </Tooltip>
           <Tooltip title="Import Dir Files">
@@ -1021,11 +1043,11 @@ const DatasetFilesPanel = ({
               onClick={handleImportDirFiles}
             />
           </Tooltip>
-          {/* 直接打开系统文件选择框（可多选），确认后在弹窗里逐个上传并显示进度；
-              数据集固定为当前数据集，角色走后端默认值 DEFAULT。 */}
+          {/* 直接打开系统文件选择框（可多选），上传到当前打开的目录。 */}
           <DatasetUploadButton
             datasetId={dataset.id}
             datasetName={datasetLabel(dataset)}
+            parentId={currentParentId}
             onUploaded={refresh}
           />
           <Tooltip title="System Files">
@@ -1112,6 +1134,26 @@ const DatasetFilesPanel = ({
         total={total}
         labels={{ loading: "Loading more…", noMore: "No more files", totalPrefix: "total " }}
       />
+
+      <Modal
+        open={createDirOpen}
+        title="New Folder"
+        okText="Create"
+        confirmLoading={creatingDir}
+        onOk={handleCreateDir}
+        onCancel={() => {
+          setCreateDirOpen(false);
+          setNewDirName("");
+        }}
+      >
+        <Input
+          autoFocus
+          value={newDirName}
+          placeholder="Folder name"
+          onChange={(event) => setNewDirName(event.target.value)}
+          onPressEnter={handleCreateDir}
+        />
+      </Modal>
     </SiderPanelLayout>
   );
 };

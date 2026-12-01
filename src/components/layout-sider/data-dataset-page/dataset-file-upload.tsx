@@ -51,6 +51,8 @@ const formatBytes = (size: number) => {
 export interface DatasetFileUploadProps {
   /** 目标数据集（go_dataset.id）。 */
   dataset_id: string;
+  /** 目标目录行 id（go_file.id，is_dir=true）；"0" = 数据集根目录。 */
+  parent_id?: string;
   /** 数据集名称，仅用于展示。 */
   dataset_name?: string;
   /** 文件选择框里选中的文件（由调用方传入；重新打开弹窗时为空）。 */
@@ -64,6 +66,7 @@ export interface DatasetFileUploadProps {
 
 const DatasetFileUpload = ({
   dataset_id,
+  parent_id,
   dataset_name,
   files: initialFiles,
   onUploaded,
@@ -72,6 +75,7 @@ const DatasetFileUpload = ({
   close,
 }: DatasetFileUploadProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const parentId = parent_id || "0";
 
   const session = useDatasetUploadStore((state) => state.sessions[dataset_id]);
   const ensure = useDatasetUploadStore((state) => state.ensure);
@@ -98,7 +102,7 @@ const DatasetFileUpload = ({
   // 重新打开弹窗时 initialFiles 为空，不能清空进行中的会话。
   useEffect(() => {
     setUploadCallback(dataset_id, onUploaded);
-    ensure(dataset_id, dataset_name);
+    ensure(dataset_id, dataset_name, parentId);
     if (initialFiles?.length) {
       addFiles(dataset_id, initialFiles);
     }
@@ -111,9 +115,10 @@ const DatasetFileUpload = ({
         useDatasetUploadStore.getState().dismiss(dataset_id);
       }
     };
-    // initialFiles 只在打开弹窗那一次生效；依赖只放 dataset_id 避免重开时误清会话。
+    // initialFiles 只在打开弹窗那一次生效；依赖只放 dataset_id + 目标目录，
+    // 避免重开时误清会话。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataset_id]);
+  }, [dataset_id, parentId]);
 
   // 上传全部完成：关闭弹窗（会话随卸载清理移除）。
   useEffect(() => {

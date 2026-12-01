@@ -199,7 +199,6 @@ export interface AddFileToDatasetRequest {
 
 export interface AddFileToDatasetResponse {
 	file: Record<string, unknown>;
-	dataset_file: Record<string, unknown>;
 }
 
 export interface UpdateFileRequest {
@@ -330,12 +329,23 @@ export const listDatasetDirFilesApi = (payload: { dataset_id: string }) => {
 	);
 };
 
-// listDatasetFilesApi returns every file bound to one dataset (DatasetFile ->
-// File), newest binding first.
-export const listDatasetFilesApi = (payload: { dataset_id: string }) => {
-	return http.get<DatasetFileItem[]>(
-		`/data/dataset/files?dataset_id=${encodeURIComponent(payload.dataset_id)}`
-	);
+// listDatasetFilesApi returns the files of one dataset (go_file.dataset_id),
+// newest first. Passing `parent_id` returns only the direct children of that
+// directory row ("0" = the dataset root), so the browser loads one folder at a
+// time instead of the whole dataset.
+export const listDatasetFilesApi = (payload: { dataset_id: string; parent_id?: string }) => {
+	const query = new URLSearchParams({ dataset_id: payload.dataset_id });
+	if (payload.parent_id !== undefined) {
+		query.set("parent_id", payload.parent_id);
+	}
+	return http.get<DatasetFileItem[]>(`/data/dataset/files?${query.toString()}`);
+};
+
+// createDatasetDirApi creates a folder in the dataset directory tree: a physical
+// directory plus a go_file row with is_dir = true. `parent_id` "0" means the
+// dataset root.
+export const createDatasetDirApi = (payload: { dataset_id: string; parent_id?: string; name: string }) => {
+	return http.post<DataFileItem>("/data/dataset/dir/create", payload);
 };
 
 export interface ImportDatasetDirFilesResult {
@@ -483,9 +493,12 @@ export const addFileToDatasetApi = (payload: AddFileToDatasetRequest) => {
 
 // UploadFileToDatasetRequest uploads a local file straight into a dataset
 // (multipart form): the backend saves it under the dataset workspace directory
-// and registers it as a dataset file with the given role (go_file.role).
+// (or inside `parent_id` when set) and registers it as a dataset file with the
+// given role (go_file.role).
 export interface UploadFileToDatasetRequest {
 	dataset_id: string;
+	/** 目标目录行 id（go_file.id，is_dir=true）；"0" / undefined = 数据集根目录。 */
+	parent_id?: string;
 	role?: string;
 	file_name?: string;
 	file: File;
@@ -503,6 +516,7 @@ export const uploadFileToDatasetApi = (
 ) => {
 	const formData = new FormData();
 	formData.append("dataset_id", payload.dataset_id);
+	if (payload.parent_id) formData.append("parent_id", payload.parent_id);
 	if (payload.role) formData.append("role", payload.role);
 	if (payload.file_name) formData.append("file_name", payload.file_name);
 	formData.append("file", payload.file, payload.file.name);
@@ -543,6 +557,9 @@ export interface DataFileItem {
 	// file_key (go_file.file_key) is the key this file fills inside its assay;
 	// analysis form inputs map it onto their resolver.accept_formats keys.
 	file_key: string;
+	// parent_id / is_dir locate the row in the dataset directory tree.
+	parent_id: string;
+	is_dir: boolean;
 	size: number;
 	md5: string;
 	storage: string;
