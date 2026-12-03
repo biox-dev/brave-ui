@@ -58,6 +58,7 @@ import { setUserItem } from "@/store/userSlice";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { useRouterStore } from "@/event-bus/stores/router";
 import { invoke } from "@/core/ui-system/invokeV2";
+import { AgentRefMessageText, type AgentRefMeta } from "./agent-ref";
 import { useLiveStream } from "./agent-live-stream";
 import AgentAskUserCard from "./agent-ask-user";
 import AgentSender from "./agent-sender";
@@ -290,7 +291,9 @@ const MessageRow = memo(function MessageRow({
               )
             )
           ) : (
-            m.content
+            // 用户消息里的 `@<kind>:<id>` 引用渲染成 chip：与输入框插入的视觉一致，
+            // m.data.refs 是发送时随消息落库的展示元数据（chip 上显示资源名称）。
+            <AgentRefMessageText content={m.content} refs={asRecord(m.data)?.refs} />
           )}
         </div>
         {/* 分叉入口挂在消息内容下方：只在「每轮结束」的消息上出现，
@@ -1275,14 +1278,21 @@ const AgentChat: FC<AgentChatProps> = ({
       });
   };
 
-  const handleSend = async (raw?: string) => {
+  const handleSend = async (raw?: string, refs: AgentRefMeta[] = []) => {
     const text = (raw ?? input).trim();
     if (!text || sending) return;
 
     setInput("");
     setMessages((prev) => [
       ...prev,
-      { id: `user-${Date.now()}`, role: "user", kind: "user", content: text },
+      {
+        id: `user-${Date.now()}`,
+        role: "user",
+        kind: "user",
+        content: text,
+        // 乐观消息带上同一份 refs，未刷新前 chip 也能显示资源名称。
+        data: refs.length ? { refs } : undefined,
+      },
     ]);
     setSending(true);
     setWaiting(false);
@@ -1300,6 +1310,8 @@ const AgentChat: FC<AgentChatProps> = ({
       const res = await chatAgentApi({
         conversation_id: conversationId,
         message: text,
+        // 只用于历史展示；后端写入 user 消息的 data，不进入发给模型的文本。
+        refs: refs.length ? refs : undefined,
       });
       const { task_id, conversation_id } = res.data;
       pendingChatRef.current = false;
@@ -1936,7 +1948,7 @@ const AgentChat: FC<AgentChatProps> = ({
       <AgentSender
         value={input}
         onChange={setInput}
-        onSubmit={(text) => void handleSend(text)}
+        onSubmit={(text, refs) => void handleSend(text, refs)}
         loading={sending}
         onCancel={handleCancelTask}
         placeholder="Type a message… (Enter to send, Shift+Enter for newline)"

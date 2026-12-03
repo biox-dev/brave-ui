@@ -311,6 +311,7 @@ export interface AgentConversationMessageItem {
   content: string;
   kind?: string;
   task_id?: string;
+  /** 消息附加数据（JSON）：用户消息里存 { refs: AgentMessageRef[] }，供 chip 展示资源名称。 */
   data?: unknown;
   /** 用户消息归属者的显示名（后端按 user_id IN 查询 users 表回填）。 */
   username?: string;
@@ -481,12 +482,29 @@ export const getAgentTaskRequestApi = (id: string) => {
 export interface AgentChatRequest {
   conversation_id?: string;
   message: string;
+  /**
+   * 本轮消息里引用 chip 的展示元数据。
+   *
+   * 模型 / 工具仍然只解析 message 里的 `@<kind>:<id>` 文本；refs 由后端写入
+   * user 消息的 data，仅用于会话历史的 UI 展示（chip 上显示资源名称）。
+   */
+  refs?: AgentMessageRef[];
   provider?: string;
   model?: string;
   system_prompt?: string;
   /** AgentProfile ID（为空取默认）。 */
   profile_id?: string;
   working_dir?: string;
+}
+
+/** 用户消息里一条引用 chip 的展示元数据。 */
+export interface AgentMessageRef {
+  /** 引用类型：file / dataset / container / report / analysis_node / … */
+  kind: string;
+  /** 资源 ID（与 message 里 `@<kind>:<id>` 的 id 一致）。 */
+  id: string;
+  /** chip 上显示的资源名称。 */
+  label?: string;
 }
 
 // 多轮对话响应（对应后端 /agent/chat 返回值）。

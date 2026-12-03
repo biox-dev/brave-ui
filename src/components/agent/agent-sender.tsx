@@ -6,13 +6,10 @@ import {
   CloudServerOutlined,
   CodeOutlined,
   ExperimentOutlined,
-  FileOutlined,
-  NodeIndexOutlined,
   PartitionOutlined,
   PlusOutlined,
   ReadOutlined,
   TableOutlined,
-  UnorderedListOutlined,
 } from "@ant-design/icons";
 import { invoke } from "@/core/ui-system/invokeV2";
 import type { AnalysisItem } from "@/api/analysis";
@@ -22,6 +19,7 @@ import type { ScriptItem, WorkflowItem } from "@/api/workflow";
 import type { DatasetPickResult } from "@/components/layout-sider/data-dataset-page/dataset-project-page";
 import type { AnalysisNodePickResult } from "@/components/layout-sider/data-dataset-page/analysis-node-file-page";
 import { useAgentSenderStore, type AgentRefKind } from "./agent-sender.store";
+import { REF_ICONS, type AgentRefMeta } from "./agent-ref";
 
 /** Sender slot 模式的 slotConfig 类型（可插入 tag 引用）。 */
 type SlotConfig = NonNullable<SenderProps["slotConfig"]>;
@@ -35,27 +33,16 @@ type SlotConfig = NonNullable<SenderProps["slotConfig"]>;
  */
 const SLOT_CONFIG: SlotConfig = [];
 
-/** 每种引用类型在 chip 上的图标（外部页面只传 kind，图标在这里统一维护）。 */
-const REF_ICONS: Record<AgentRefKind, ReactNode> = {
-  file: <FileOutlined />,
-  dataset: <TableOutlined />,
-  container: <CloudServerOutlined />,
-  report: <ReadOutlined />,
-  analysis_node: <NodeIndexOutlined />,
-  script: <CodeOutlined />,
-  workflow: <PartitionOutlined />,
-  analysis: <ExperimentOutlined />,
-  literature: <BookOutlined />,
-  plan: <UnorderedListOutlined />,
-};
-
 export interface AgentSenderProps {
   /** 当前输入文本（受控）：插入的引用 chip 也以 `@file:<id>` / `@dataset:<id>` / `@container:<id>` / `@report:<id>` / `@analysis_node:<id>` / `@script:<id>` / `@workflow:<id>` / `@analysis:<id>` / `@plan:<id>` 文本参与拼接。 */
   value: string;
   /** 输入变化（含插入 / 删除引用 chip）。 */
   onChange: (value: string) => void;
-  /** 提交（Enter 或发送按钮），参数为拼接好的纯文本。 */
-  onSubmit: (value: string) => void;
+  /**
+   * 提交（Enter 或发送按钮）：拼接好的纯文本 + 消息里现存的引用元数据。
+   * 元数据只用于历史消息展示（chip 上显示资源名称），不影响发给模型的文本。
+   */
+  onSubmit: (value: string, refs: AgentRefMeta[]) => void;
   /** 是否有一轮任务进行中：显示停止按钮并锁定输入（停止按钮仍可用）。 */
   loading?: boolean;
   /** 点击停止按钮。 */
@@ -111,6 +98,10 @@ const AgentSender: FC<AgentSenderProps> = ({
     if (!value) senderRef.current?.clear?.();
   }, [value]);
 
+  // chip 的 key → 展示元数据：提交时按当前 slotConfig（未被删掉的 tag）挑出来，
+  // 随消息一并发给后端，历史消息据此显示资源名称而不是裸 ID。
+  const refMetaRef = useRef(new Map<string, AgentRefMeta>());
+
   // 批量插入引用 chip：一次 insert 插入多个 tag（多选时避免多次重排光标）。
   // kind 决定提交时拼进消息文本的前缀（file / dataset / container / report）。
   // 图标默认按 kind 取 REF_ICONS，调用方一般不用传。
@@ -128,10 +119,12 @@ const AgentSender: FC<AgentSenderProps> = ({
       senderRef.current?.insert?.(
         refs.map((ref, index) => {
           const icon = ref.icon ?? REF_ICONS[ref.kind];
+          // 同一个时间戳内插入多个 tag 时 key 必须唯一，因此带上序号。
+          const key = `${ref.kind}_ref_${stamp}_${index}`;
+          refMetaRef.current.set(key, { kind: ref.kind, id: ref.value, label: ref.label });
           return {
             type: "tag" as const,
-            // 同一个时间戳内插入多个 tag 时 key 必须唯一，因此带上序号。
-            key: `${ref.kind}_ref_${stamp}_${index}`,
+            key,
             props: {
               label: (
                 <Flex align="center" gap={4} style={{ display: "inline-flex" }}>
@@ -161,6 +154,14 @@ const AgentSender: FC<AgentSenderProps> = ({
     },
     [insertRefs]
   );
+
+  // 提交时从当前 slotConfig 里收集还在的 chip（用户删掉的 tag 已经不在 DOM 里）。
+  const collectRefs = (slotConfig?: SlotConfig): AgentRefMeta[] =>
+    (slotConfig ?? []).flatMap((slot) => {
+      if (slot.type !== "tag") return [];
+      const meta = refMetaRef.current.get(slot.key);
+      return meta ? [{ ...meta, id: slot.props?.value || meta.id }] : [];
+    });
 
   // 选择抽屉收起后把焦点交还输入框。
   // ⚠️ 不能在 await resolve 之后立即 focus：rc-drawer 会在关闭动画结束时的
@@ -428,10 +429,12 @@ const AgentSender: FC<AgentSenderProps> = ({
       ref={senderRef}
       value={value}
       onChange={(next) => onChange(next)}
-      onSubmit={(text) => {
+      onSubmit={(text, slotConfig) => {
         const trimmed = (text || "").trim();
         if (!trimmed) return;
-        onSubmit(trimmed);
+        onSubmit(trimmed, collectRefs(slotConfig));
+        // 本轮 chip 已随消息发出，清掉元数据避免 Map 无限增长。
+        refMetaRef.current.clear();
         // contenteditable 不受 value 控制，提交后需要显式清空。
         senderRef.current?.clear?.();
       }}
