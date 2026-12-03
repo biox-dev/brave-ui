@@ -9,6 +9,7 @@ import {
   updateAgentWorkspaceTab,
   useAgentWorkspaceStore,
 } from "@/layout/agent-workspace-store";
+import "./agent-markdown.css";
 
 const { Text } = Typography;
 
@@ -344,7 +345,12 @@ export const StreamedText: FC<{
         </div>
       )}
       <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-        {reasoning ? <Text style={{ fontSize: 13 }}>{content}</Text> : <XMarkdown>{content}</XMarkdown>}
+        {reasoning ? (
+          <Text style={{ fontSize: 13 }}>{content}</Text>
+        ) : (
+          // agent-markdown：为表格等块级元素提供统一的样式作用域（见 agent-markdown.css）。
+          <XMarkdown className="agent-markdown">{content}</XMarkdown>
+        )}
         {streaming && (
           <Text type="secondary" style={{ fontSize: 11, marginLeft: 4 }}>
             ...

@@ -1,0 +1,99 @@
+/* Agent 助手消息里 Markdown 表格的样式（仿 antd Table 的浅色风格）。
+ *
+ * 只作用于带 .agent-markdown 根节点的 XMarkdown，避免影响其它 Markdown 渲染场景。
+ * x-markdown 默认的 table 是 display:block + overflow:auto（自带横向滚动），
+ * 这里在此基础上补上边框、圆角、表头底色与行悬停，让宽表也能在气泡里正常滚动。
+ */
+
+.agent-markdown table:not(pre) {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.agent-markdown table:not(pre):first-child {
+  margin-top: 0;
+}
+
+.agent-markdown table:not(pre):last-child {
+  margin-bottom: 0;
+}
+
+/* 表头：浅灰底 + 加粗 + 不换行，横向滚动时保持一行。 */
+.agent-markdown table:not(pre) thead {
+  background: #fafafa;
+}
+
+.agent-markdown table:not(pre) th {
+  padding: 8px 12px;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.88);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* 单元格：底部细分隔线 + 列间竖向分隔线。 */
+.agent-markdown table:not(pre) td {
+  padding: 8px 12px;
+  color: rgba(0, 0, 0, 0.78);
+  vertical-align: top;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.agent-markdown table:not(pre) th + th,
+.agent-markdown table:not(pre) td + td {
+  border-left: 1px solid #f0f0f0;
+}
+
+/* 最后一行不画底线，避免与外框重叠。 */
+.agent-markdown table:not(pre) tbody tr:last-child > td {
+  border-bottom: none;
+}
+
+/* 行悬停高亮，长表格更易跟踪。 */
+.agent-markdown table:not(pre) tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.agent-markdown table:not(pre) tbody tr:hover {
+  background: #fafafa;
+}
+
+/* 单元格内的段落 / 列表去掉多余外边距，保持行高紧凑。 */
+.agent-markdown table:not(pre) th > p,
+.agent-markdown table:not(pre) td > p {
+  margin: 0;
+}
+
+.agent-markdown table:not(pre) th > ul,
+.agent-markdown table:not(pre) td > ul,
+.agent-markdown table:not(pre) th > ol,
+.agent-markdown table:not(pre) td > ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* 表格里的行内代码不做强制换行，超长内容让单元格自身换行。 */
+.agent-markdown table:not(pre) code {
+  white-space: normal;
+}
+
+/* 表头圆角与外框对齐（横向滚动时由外层 overflow 裁切，这里补齐背景角）。 */
+.agent-markdown table:not(pre) thead tr:first-child > th:first-child {
+  border-top-left-radius: 7px;
+}
+
+.agent-markdown table:not(pre) thead tr:first-child > th:last-child {
+  border-top-right-radius: 7px;
+}
