@@ -9,7 +9,7 @@ import { create } from "zustand";
  * - report：项目报告（id 由 Agent 侧业务上下文 / 消息文本自行解析）；
  * - analysis_node：分析节点（Agent 侧用 get_analysis_node 查看节点名称 / 类型 / 工作目录 / 参数）；
  * - script：分析脚本（Agent 侧用 get_script 查看脚本名称 / 描述 / 容器模板 / 脚本文件与 io_schema 路径）；
- * - workflow：分析工作流（Agent 侧用 get_workflow 查看元数据 / DAG 定义 / io_schema）；
+ * - workflow：分析工作流（Agent 侧用 get_workflow 查看元数据 / DAG 定义（含工作流级 inputs））；
  * - analysis：一次分析运行（Agent 侧用 get_analysis_workflow 查看状态 / 参数 / 节点分布）；
  * - literature：项目参考文献（Agent 侧按 @literature:<id> 读取标题 / 正文）；
  * - plan：Agent 计划（Agent 侧计划工具按 @plan:<id> 读取步骤树）。
