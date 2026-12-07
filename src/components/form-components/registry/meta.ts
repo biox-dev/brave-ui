@@ -339,6 +339,18 @@ export const COMPONENT_META: readonly ComponentMeta[] = [
     displayFields: ["tooltip"],
   },
   {
+    type: "DatasetSelect",
+    label: "DatasetSelect",
+    category: "collected",
+    description:
+      "Dataset picker + one wildcard pattern per column (e.g. reads1=*_R1.fq.gz), expanded into one file row per sample.",
+    groups: COLLECTED_GROUPS,
+    defaults: { label: "" },
+    dataFields: [],
+    columnFields: ["columns", "columns_rules"],
+    displayFields: ["tooltip"],
+  },
+  {
     type: "CollectedAssaySelectV2",
     label: "CollectedAssaySelectV2",
     category: "collected",

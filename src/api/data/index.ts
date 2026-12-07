@@ -348,6 +348,34 @@ export const createDatasetDirApi = (payload: { dataset_id: string; parent_id?: s
 	return http.post<DataFileItem>("/data/dataset/dir/create", payload);
 };
 
+// DatasetMatchFilesRequest previews a DatasetSelect form item: the dataset id
+// plus one wildcard pattern per column (e.g. reads1=*_R1.fq.gz). Patterns are
+// matched against the dataset file basenames and grouped into one row per sample.
+export interface DatasetMatchFilesRequest {
+	dataset_id: string;
+	columns: string[];
+	patterns: Record<string, string | string[]>;
+}
+
+export interface DatasetMatchFileItem {
+	id: string;
+	file_name: string;
+	path: string;
+	format: string;
+	size: number;
+}
+
+export interface DatasetMatchFilesResponse {
+	columns: string[];
+	rows: Record<string, DatasetMatchFileItem>[];
+	total: number;
+}
+
+// matchDatasetFilesApi returns the samples matched by the wildcard patterns.
+export const matchDatasetFilesApi = (payload: DatasetMatchFilesRequest) => {
+	return http.post<DatasetMatchFilesResponse>("/data/dataset/match-files", payload);
+};
+
 export interface ImportDatasetDirFilesResult {
 	total: number;
 	imported: number;

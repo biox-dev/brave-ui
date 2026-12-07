@@ -20,6 +20,7 @@ import { CollectedGroupSelectAssayButton2 } from "./collected/collected-group-se
 import { FileSelect } from "./collected/collected-assay-select";
 import { CollectedAssaySelectV2 } from "./collected/collected-assay-select-v2";
 import { CollectedSimplpeGroupSelect } from "./collected/collected-simplpe-group-select";
+import { DatasetSelect } from "./collected/dataset-select";
 import { NestCollectedColumnsSelect } from "./collected/nest-collected-columns-select";
 import { NestCollectedAssaySelect } from "./collected/nest-collected-assay-select";
 import { SimplpeGroupSelect } from "./collected/simplpe-group-select";
@@ -51,6 +52,7 @@ export {
   CollectedColumnsSelect,
   CollectedGroupSelectAssayButton,
   CollectedGroupSelectAssayButton2,
+  DatasetSelect,
   FileSelect,
   CollectedAssaySelectV2,
   CollectedSimplpeGroupSelect,
@@ -100,6 +102,7 @@ export const COMPONENT_IMPLEMENTATIONS: Record<string, FC<any>> = {
   CollectedGroupSelectAssayButton,
   CollectedGroupSelectAssayButton2,
   FileSelect,
+  DatasetSelect,
   CollectedColumnsSelect,
   NestCollectedAssaySelect,
   NestCollectedColumnsSelect,
