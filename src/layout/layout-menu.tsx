@@ -105,14 +105,6 @@ export const layoutMenuTree: LayoutMenuItem[] = [
     },
   },
   {
-    key: '/assay-project',
-    icon: 'files',
-    label: {
-      zh_CN: '实验/建库',
-      en_US: 'Assays',
-    },
-  },
-  {
     key: '/ai-summary',
     icon: 'summary',
     label: {

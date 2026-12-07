@@ -71,7 +71,7 @@ export interface DatasetProjectPageProps {
   /**
    * 多选模式：数据集页勾选数据集、进入数据集后勾选文件，Confirm 回传
    * `DatasetPickResult`。默认（单选）Confirm 回传单个 `DatasetItem`，
-   * 保持既有调用方（sys-file / assay / 文件上传等）的契约不变。
+   * 保持既有调用方（sys-file / 文件上传等）的契约不变。
    */
   multiple?: boolean;
   onOk?: (picked: DatasetItem | DatasetPickResult) => void;

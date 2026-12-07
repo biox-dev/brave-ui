@@ -1,4 +1,4 @@
-// src/components/form-components/components/collected/collected-assay-select.tsx
+// src/components/form-components/components/collected/collected-file-select.tsx
 // Table picker over the results of upstream analyses. For every collected column
 // it projects one extra form field (`<name>.<column>`, plus `<column>_group`
 // when the matching `groups[i]` flag is set) and keeps `node_name` in sync with

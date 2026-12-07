@@ -4,13 +4,10 @@ import { http } from "@/api/client/http";
 import type { AxiosError } from "axios";
 import {
 	pageDatasetByProjectApi,
-	pageAssayByProjectApi,
 } from "@/api/data";
 import type {
 	DatasetItem,
 	DatasetPageQuery,
-	AssayItem,
-	AssayPageQuery,
 	PageRequest,
 	PageResponse,
 } from "@/api/data";
@@ -273,22 +270,6 @@ export const useDatasetProjectPageQuery = (
 		query,
 		queryFn: async (payload) => {
 			const response = await pageDatasetByProjectApi(payload);
-			return response.data;
-		},
-		initialPageSize: 10,
-		...options,
-	});
-};
-
-export const useAssayProjectPageQuery = (
-	query: AssayPageQuery,
-	options?: Omit<UsePageQueryOptions<AssayItem, AssayPageQuery>, "queryKey" | "query" | "endpoint" | "queryFn">
-) => {
-	return usePageQuery<AssayItem, AssayPageQuery>({
-		queryKey: ["assay-project-page"],
-		query,
-		queryFn: async (payload) => {
-			const response = await pageAssayByProjectApi(payload);
 			return response.data;
 		},
 		initialPageSize: 10,

@@ -2,13 +2,11 @@
 // Option lists for the structured property editors. Hoisted to module scope so
 // memoized rows keep referential equality and antd never re-diffs its dropdowns
 // just because a parent re-rendered.
-import { ASSAY_ROLE_OPTIONS } from "@/utils/assay-roles";
+import { INPUT_ROLE_OPTIONS } from "@/utils/input-roles";
 
 /** `input_type` values understood by the backend / resolvers. */
 export const INPUT_TYPE_OPTIONS = [
   "file",
-  "assay",
-  "sample",
 //   "dir",
 //   "value",
 //   "string",
@@ -20,11 +18,11 @@ export const INPUT_TYPE_OPTIONS = [
 export const MODE_OPTIONS = [{ value: "none" }, { value: "multiple" }];
 
 /**
- * `resolver.accept_formats`: the shared assay roles (an assay's role is matched
- * against these) plus the generic DEFAULT / TABLE roles.
+ * `resolver.accept_formats`: the shared analysis roles plus the generic
+ * DEFAULT / TABLE roles.
  */
 export const FORMAT_OPTIONS = [
-  ...ASSAY_ROLE_OPTIONS,
+  ...INPUT_ROLE_OPTIONS,
   { value: "DEFAULT" },
   { value: "TABLE" },
 ];
@@ -50,7 +48,7 @@ export const OUTPUT_TYPE_OPTIONS = [
 export const OUTPUT_ROLE_OPTIONS = [
   { label: "DEFAULT", value: "DEFAULT" },
   { label: "TABLE", value: "TABLE" },
-  ...ASSAY_ROLE_OPTIONS,
+  ...INPUT_ROLE_OPTIONS,
 ];
 
 /** `group` — name of the form field holding the selected metadata field. */

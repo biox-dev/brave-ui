@@ -81,7 +81,6 @@ const AISummaryDetail = lazy(() => import("../pages/page-route/ai-summary-detail
 const Login = lazy(() => import("@/pages/users/login"));
 const Register = lazy(() => import("@/pages/users/register"));
 const DatasetProjectPage = lazy(() => import("@/components/layout-sider/data-dataset-page/dataset-project-page"))
-const AssayProjectPage = lazy(() => import("@/components/layout-sider/data-dataset-page/assay-project-page"))
 const ContainerTemplatePage = lazy(() => import("@/components/layout-sider/container-template/container-template-list"))
 const ContainerTemplateTerminalPage = lazy(() => import("@/pages/page-route/container-template-terminal"))
 const ContainerTemplateSpecPage = lazy(() => import("@/components/container-manager/container-template-spec-page"))
@@ -161,9 +160,6 @@ if (appType == "index") {
         }, {
             path: "config",
             element: <ConfigPage />
-        }, {
-            path: "assay-project",
-            element: <AssayProjectPage />
         }, {
             path: "ai-summary",
             element: <AISummaryPage />

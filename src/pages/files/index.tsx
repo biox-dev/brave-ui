@@ -132,7 +132,6 @@ const Files: FC<any> = () => {
                                 }}
 
                             ></AnalysisResultPage> */}
-                            <ViewResolver view="assayProjectPage"></ViewResolver>
                         </>
                     }, 
                     

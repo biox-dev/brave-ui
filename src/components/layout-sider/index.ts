@@ -25,14 +25,9 @@ const viewLoaders = {
     // 数据集内多文件上传弹窗（工具栏 Upload 按钮直接拉起系统文件选择框后打开）。
     datasetFileUpload: () => import("./data-dataset-page/dataset-file-upload"),
     analysisNodeFilePage: () => import("./data-dataset-page/analysis-node-file-page"),
-    assayProjectPage: () => import("./data-dataset-page/assay-project-page"),
-    editAssayPage: () => import("./data-dataset-page/edit-assay-page"),
-    editAssayFilePage: () => import("./data-dataset-page/edit-assay-file-page"),
-    assayFileListPage: () => import("./data-dataset-page/assay-file-list-page"),
     editDatasetPage: () => import("./data-dataset-page/edit-dataset-page"),
     editFilePage: () => import("./data-dataset-page/edit-file-page"),
     editDatasetFileRole: () => import("./data-dataset-page/edit-datasetfile-role"),
-    importAssayTsvPage: () => import("./data-dataset-page/import-assay-tsv-page"),
     // 容器模板列表（左侧栏面板形态）+ 模板临时终端弹窗。
     containerTemplateList: () => import("./container-template/container-template-list"),
     containerTemplateTerminal: () => import("./container-template/container-template-terminal"),

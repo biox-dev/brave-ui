@@ -28,10 +28,10 @@ const LeftMiddlePaneView = ViewResolver as unknown as React.FC<{
   [key: string]: unknown;
 }>;
 
-type LeftPanelViewKey = 'scriptPage' | 'workflowPage' | 'analysisList' | 'analysisNodeList' | 'analysisScriptStack' | 'analysisWorkflowStack' | 'sysFileBrowser' | 'projectReport' | 'projectLiterature' | 'projectReportLiteratureStack' | 'assayProjectPage' | 'agentSessionStack' | 'containerTemplateList' | 'containerTemplateStack';
+type LeftPanelViewKey = 'scriptPage' | 'workflowPage' | 'analysisList' | 'analysisNodeList' | 'analysisScriptStack' | 'analysisWorkflowStack' | 'sysFileBrowser' | 'projectReport' | 'projectLiterature' | 'projectReportLiteratureStack' | 'agentSessionStack' | 'containerTemplateList' | 'containerTemplateStack';
 
 const isLeftPanelViewKey = (key: string): key is LeftPanelViewKey =>
-  key === 'scriptPage' || key === 'workflowPage' || key === 'analysisList' || key === 'analysisNodeList' || key === 'analysisScriptStack' || key === 'analysisWorkflowStack' || key === 'sysFileBrowser' || key === 'projectReport' || key === 'projectLiterature' || key === 'projectReportLiteratureStack' || key === 'assayProjectPage' || key === 'agentSessionStack' || key === 'containerTemplateList' || key === 'containerTemplateStack';
+  key === 'scriptPage' || key === 'workflowPage' || key === 'analysisList' || key === 'analysisNodeList' || key === 'analysisScriptStack' || key === 'analysisWorkflowStack' || key === 'sysFileBrowser' || key === 'projectReport' || key === 'projectLiterature' || key === 'projectReportLiteratureStack' || key === 'agentSessionStack' || key === 'containerTemplateList' || key === 'containerTemplateStack';
 
 // 旧版活动栏 key 与合并后视图的映射：datasetFilePage / analysisNodeFilePage 已并入
 // agentSessionStack 下半栏的数据集视图，
@@ -89,11 +89,6 @@ const App: React.FC = () => {
         label: locale === 'en_US' ? 'Agent Sessions' : '智能体会话',
         icon: <CommentOutlined />,
       },
-      // {
-      //   key: 'assayProjectPage',
-      //   label: locale === 'en_US' ? 'Assays' : '实验/建库',
-      //   icon: <ExperimentOutlined />,
-      // },
       {
         key: 'analysisScriptStack',
         label: locale === 'en_US' ? 'Nodes & Scripts' : '节点与脚本',

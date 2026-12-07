@@ -14,7 +14,7 @@ import { BaseTextAreaNum } from "./base/base-textarea-num";
 import { DividerComp } from "./base/divider";
 import { SelectAll } from "./base/select-all";
 import { ThreeColorPicker } from "./base/three-color-picker";
-import { FileSelect } from "./collected/collected-assay-select";
+import { FileSelect } from "./collected/collected-file-select";
 import { DatasetSelect } from "./collected/dataset-select";
 
 export {
