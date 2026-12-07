@@ -102,11 +102,17 @@ export default function App({
   edges,
   setNodes,
   setEdges,
+  readOnly = false,
+  height = '60vh',
 }: {
   nodes: Node[];
   edges: Edge[];
   setNodes: any;
   setEdges: any;
+  /** 只读预览：关闭拖拽 / 连线 / 选中 / 删除键，节点上的操作按钮也隐藏。 */
+  readOnly?: boolean;
+  /** 画布高度，编辑页占满视口，概览页传入更紧凑的值。 */
+  height?: number | string;
 }) {
   const { token } = theme.useToken();
   const isDark = token.colorBgBase === '#000';
@@ -163,6 +169,9 @@ export default function App({
   }, [nodes, edges, setNodes, setEdges, messageApi]);
 
   useEffect(() => {
+    // 预览模式不监听删除键，避免用只读视图误删节点。
+    if (readOnly) return;
+
     const handleDeleteKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const tagName = target?.tagName?.toLowerCase();
@@ -183,7 +192,17 @@ export default function App({
 
     window.addEventListener('keydown', handleDeleteKey);
     return () => window.removeEventListener('keydown', handleDeleteKey);
-  }, [deleteSelectedElements]);
+  }, [deleteSelectedElements, readOnly]);
+
+  // 只读时把标记透传给节点，节点内部据此隐藏脚本 / 编辑入口。
+  const displayNodes = useMemo(
+    () => (readOnly
+      ? nodes.map((node: any) => (
+        node?.data?.readOnly ? node : { ...node, data: { ...node.data, readOnly: true } }
+      ))
+      : nodes),
+    [nodes, readOnly],
+  );
 
   // const loadData = async () => {
   //   const res = await axios.get(`/get-pipeline-dag/59bead89-13af-4956-951a-1dcef1b3b7a3`)
@@ -210,21 +229,28 @@ export default function App({
   // }, [])
 
   return (
-    <div style={{ height: '60vh' }}>
+    <div style={{ height }}>
       {/* <Button onClick={loadData}>loadData</Button> */}
       {/* {JSON.stringify(edges)} */}
 
       <ReactFlow
-        className="pipeline-flow-theme"
-        nodes={nodes}
+        // 切换预览 / 编辑时重建画布，让 fitView 重新适配新的高度与交互模式。
+        key={readOnly ? 'readonly' : 'editable'}
+        className={`pipeline-flow-theme${readOnly ? ' is-readonly' : ''}`}
+        nodes={displayNodes}
         edges={edges}
         nodeTypes={nodeTypes}
 
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
+        onNodesChange={readOnly ? undefined : onNodesChange}
+        onEdgesChange={readOnly ? undefined : onEdgesChange}
+        onConnect={readOnly ? undefined : onConnect}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        edgesReconnectable={!readOnly}
+        elementsSelectable={!readOnly}
         deleteKeyCode={null}
         fitView
+        fitViewOptions={{ padding: 0.18 }}
       >
         <Controls
           position="bottom-left"
@@ -253,6 +279,10 @@ export default function App({
           .pipeline-flow-theme .react-flow__minimap {
             background: ${token.colorBgElevated};
           }
+          /* 只读预览：节点不可拖动，光标保持默认，避免误以为可拖拽。 */
+          .pipeline-flow-theme.is-readonly .react-flow__node {
+            cursor: default;
+          }
         `}
       </style>
       {/* {JSON.stringify(initialNodes,null,2)} */}
@@ -267,6 +297,8 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
   const outputs = data.outputs || [];
   const bioMeta = data.bioMeta || {};
   const componentType = data.componentType || 'script';
+  // 只读预览（概览页）不展示脚本 / 编辑按钮，避免与只读画布语义冲突。
+  const isReadOnly = !!data.readOnly;
   const isDark = token.colorBgBase === '#000';
   const accentColor = data.color || token.colorPrimary;
   const baseBorder = selected ? token.colorPrimary : token.colorBorderSecondary;
@@ -474,7 +506,7 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
       </div>
 
       {/* 工作流输入节点由后端按 inputs.columns 注入，只用于展示，不提供脚本编辑入口。 */}
-      {!data.isWorkflowInput && (
+      {!data.isWorkflowInput && !isReadOnly && (
       <div
         style={{
           position: 'absolute',

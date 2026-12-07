@@ -1,152 +1,104 @@
-import ComponentsDetailsRender from "@/core/ui-renderer/ComponentsDetailsRender"
-import { Button, Card, Popconfirm, Space } from "antd"
+import { Button, Card, Segmented, Space } from "antd"
 import { FC, useState } from "react"
-import { AppstoreOutlined, CloseOutlined, DeleteColumnOutlined, DeleteOutlined, DownOutlined, PlusOutlined, QuestionCircleOutlined, RedoOutlined } from '@ant-design/icons'
+import { EditOutlined, EyeOutlined } from '@ant-design/icons'
 import { renderViewButton } from "@/utils/render-view-btn"
 import ViewResolver from "@/core/ui-renderer/ViewResolver"
 import { invoke } from "@/core/ui-system/invokeV2"
 import { ActionDispatcher } from "@/event-bus/dispatcher"
 import { http } from "@/api/client/http"
+import { useI18n } from "@/hooks/useI18n"
 
-const WorkflowComponent: FC<any> = ({ workflow, workflow_id, component_id }) => {
+type WorkflowVisMode = "preview" | "edit"
+
+/**
+ * 工作流结构卡片。
+ *
+ * 预览与编辑复用同一套 React Flow 画布（`workflow-vis`），
+ * 预览模式只是把拖拽 / 连线 / 选中 / 删除关掉，不再维护一份独立的静态图实现，
+ * 这样两种模式的节点样式、配色、端口完全一致。
+ */
+const WorkflowComponent: FC<any> = ({ workflow, workflow_id, component_id, defaultMode = "preview" }) => {
     // workflow-panel passes the full `workflow` object; invoke callers (e.g. the
     // workflow list drawer) only know the id — the inner views fetch their own data.
     const wf = workflow ?? (workflow_id != null ? { id: workflow_id, component_id } : undefined)
-    const defaultView = "workflow-vis"
-    const [view, setView] = useState<any>(defaultView)
-    // const [params, setParams] = useState<any>({})
-    // const isToolsExist = () => {
-    //     if (workflow?.component_id && component?.component_id != "") return true
-    //     return false
-    // }
-    // relationDefinitionDAG
+    const { locale } = useI18n()
+    const zh = locale !== "en_US"
 
-    return <Card size="small" bordered={false}
-        extra={<Space size={"small"}>
-            {/* {(view != "relationDefinitionDAG") ? <Button size="small" color="cyan" variant="solid" onClick={() => {
-                setView("relationDefinitionDAG")
-            }}>DAG Definition</Button> : <>
-                <Button size="small" color="blue" variant="solid" icon={<CloseOutlined />} onClick={() => {
-                    setView(defaultView)
-                }}>Close</Button>
-            </>} */}
+    // 默认预览：画布可缩放 / 平移，但节点不可拖拽、不可连线、不可删除。
+    const [mode, setMode] = useState<WorkflowVisMode>(defaultMode)
+    const [view, setView] = useState<any>("workflow-vis")
+    const readOnly = mode === "preview"
 
-            {renderViewButton(view, setView, "workflow-vis", "Visualization")}
+    const addNode = async () => {
+        const script = await invoke.scriptPageCard.openAsync(
+            {},
+            { footer: null, width: 800, title: "Add Script to Node" },
+        )
+        if (!script?.id) return
+        if (!wf?.id) {
+            console.error("workflow  不存在！")
+            return
+        }
+        const resp = await http.get(`/workflow/script-to-node?scriptId=${script.id}&workflowId=${wf.id}`)
+        ActionDispatcher.dispatch("component.invoke", {
+            category: "graph",
+            id: wf.id,
+            method: "addNode",
+            args: resp.data,
+        })
+    }
 
-            {renderViewButton(view, setView, "relationDefinitionDAG", "DAG Definition")}
-            <Button size="small" color="cyan" variant={"outlined"} onClick={async () => {
-                const script = await invoke.scriptPageCard.openAsync({}, { footer: null, width: 800, title: "Add Script to Node" })
-                console.log(script)
-                if (!wf?.id) {
-                    console.error("workflow  不存在！")
-                    return
-                }
-                const resp = await http.get(`/workflow/script-to-node?scriptId=${script?.id}&workflowId=${wf?.id}`)
-                // return resp.data
-                // console.log("Response from script-to-node API", resp.data)
-                const data = {
-                    action: "component.invoke",
-                    payload: {
-                        category: "graph",
-                        id: wf?.id,
-                        method: "addNode",
-                        args: resp.data
-                    }
-                }
-                ActionDispatcher.dispatch(data.action, data.payload);
-            }
-            }>
-                Add Node
-            </Button>
-            {/* <Button
+    // 预览 / 编辑切换常驻；视图切换、加节点等写操作只在编辑模式出现。
+    const toolbar = (
+        <Space size="small" wrap>
+            <Segmented
                 size="small"
-                color="cyan"
-                variant={"outlined"}
-                onClick={async () => {
-                    try {
-                        await invoke.createOrUpdateScript.openDrawerAsync(
-                            {
-                                // script_id: data.script_id,
-                            },
-                            {
-                                width: 960,
-                                title: `Create Script`,
-                            }
-                        );
-                        const data = {
-                            action: "component.invoke",
-                            payload: {
-                                category: "tables",
-                                id: "script-table",
-                                method: "reload",
-                                args: {
+                value={mode}
+                onChange={(value) => setMode(value as WorkflowVisMode)}
+                options={[
+                    { label: zh ? "预览" : "Preview", value: "preview", icon: <EyeOutlined /> },
+                    { label: zh ? "编辑" : "Edit", value: "edit", icon: <EditOutlined /> },
+                ]}
+            />
+            {readOnly ? null : (
+                <>
+                    {renderViewButton(view, setView, "workflow-vis", "Visualization")}
+                    {renderViewButton(view, setView, "relationDefinitionDAG", "DAG Definition")}
+                    <Button size="small" color="cyan" variant="outlined" onClick={addNode}>
+                        Add Node
+                    </Button>
+                </>
+            )}
+        </Space>
+    )
 
-                                }
-                            }
-                        }
-                        ActionDispatcher.dispatch(data.action, data.payload);
-                    } catch (error) {
+    if (view === "relationDefinitionDAG") {
+        // DAG 定义只在编辑模式可达，沿用其自带的编辑器卡片。
+        return <Card
+            size="small"
+            bordered={false}
+            title={zh ? "DAG 定义" : "DAG Definition"}
+            extra={toolbar}
+        >
+            <ViewResolver
+                workflow_id={wf?.id}
+                dag_definition={wf?.dag_definition}
+                component_id={wf?.component_id}
+                view="relationDefinitionDAG"
+            />
+        </Card>
+    }
 
-                    }
-
-
-                }}
-            >
-                Create Script
-            </Button> */}
-
-            {/* {(view != "createOrUpdateComponent") ? <Button size="small" color="cyan" variant="solid" onClick={() => {
-                setView("createOrUpdateComponent")
-                setParams({
-                    structure: {
-                        component_type: "script",
-                    }
-                })
-            }}>
-                {isToolsExist() ? "Update" : "Create"} Script</Button> : <>
-                <Button size="small" color="blue" variant="solid" icon={<CloseOutlined />} onClick={() => {
-                    setView(defaultView)
-                }}>Close</Button>
-            </>} */}
-            {/* {isToolsExist() && <>
-                {(view != "component-script") ? <Button size="small" color="cyan" variant="solid" onClick={() => {
-                    setView("component-script")
-                }}>Code</Button> : <>
-    
-                    <Space.Compact>
-                        <Button size="small" color="blue" variant="solid" icon={<CloseOutlined />} onClick={() => {
-                            setView(defaultView)
-                        }}>Code</Button>
-
-                    </Space.Compact>
-
-                </>}
-
-                {(view != "component-structure") ? <Button size="small" color="cyan" variant="solid" onClick={() => {
-                    setView("component-structure")
-                }}>Structure</Button> : <>
-                    <Space.Compact>
-                        <Button size="small" color="blue" variant="solid" icon={<CloseOutlined />} onClick={() => {
-                            setView(defaultView)
-                        }}>Structure</Button>
-               
-                    </Space.Compact>
-
-                </>}
-
-
-            </>} */}
-
-        </Space >}
-    >
-
-        <ViewResolver
-            // {...params}
-            workflow_id={wf?.id}
-            dag_definition={wf?.dag_definition}
-            component_id={wf?.component_id}
-            view={view}
-        />
-    </Card >
+    return <ViewResolver
+        view="workflow-vis"
+        workflow_id={wf?.id}
+        readOnly={readOnly}
+        title={readOnly
+            ? (zh ? "工作流结构" : "Workflow Structure")
+            : (zh ? "工作流编辑" : "Workflow Editor")}
+        // 预览嵌在概览页里，固定一个紧凑高度；编辑模式保持原有的视口高度。
+        height={readOnly ? "clamp(320px, 46vh, 520px)" : "60vh"}
+        headerExtra={toolbar}
+    />
 }
 export default WorkflowComponent

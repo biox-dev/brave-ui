@@ -381,11 +381,14 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
 
 
     const zh = locale !== "en_US"
+    const activeWorkflowId = component?.id ?? workflow?.id
+    // 工作流结构（上）与分析记录（下）合并为同一页；
+    // 旧的 workflowVisCard 视图值也归入概览，避免历史跳转落空。
+    const isOverviewView = view === "analysisPage" || view === "workflowVisCard"
 
     const views = [
-        { label: zh ? "分析" : "Analysis", value: "analysisPage" },
+        { label: zh ? "概览" : "Overview", value: "analysisPage" },
         // { label: zh ? "输出" : "Output", value: "outputFileComponent" },
-        { label: zh ? "流程" : "Workflow", value: "workflowVisCard" },
         { label: "README", value: "workflowReadme" },
         { label: zh ? "编辑" : "Edit", value: "createOrUpdateWorkflow" },
         { label: zh ? "发布" : "Publish", value: "PublishToolsV2" },
@@ -515,7 +518,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                             <div className="workflow-panel-tabs">
                                 <Segmented
                                     size="small"
-                                    value={view}
+                                    value={isOverviewView ? "analysisPage" : view}
                                     options={views}
                                     onChange={handleViewChange}
                                 />
@@ -527,11 +530,11 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                                     onClose={(event) => {
                                         event.preventDefault()
                                         closeAnalysis(item.analysis_id)
-                                        setView("analysisList")
+                                        setView("analysisPage")
                                     }}
                                     onClick={() => {
-                                        setView("analysisNodePanel")
                                         setAnalysisId(item.analysis_id)
+                                        setView("analysisPage")
                                     }}
                                 >
                                     {item.analysis_name || (zh ? "分析" : "Analysis")}
@@ -540,25 +543,49 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                             </div>
 
                             <div className="workflow-panel-body">
-                        <ViewResolver
-                            type={"workflow"}
-                            store={component}
-                            setView={setView}
-                            ref={leftRef}
-                            store_id={component?.store_id}
-                            relation_id={component?.relation_id}
-                            workflow_id={component?.id ?? workflow?.id}
-                            workflow={component}
-                            callback={loadData}
-                            component_id={component?.component_id}
-                            component={component}
-                            operatePipeline={operatePipeline}
-                            project={project_id}
-                            componentLayout={componentLayout}
-                            view={view}
-                            {...parsms}
-                        />
-                    </div>
+                                {isOverviewView ? (
+                                    // 工作流结构在上、分析记录在下，合并为同一页。
+                                    <div className="workflow-overview">
+                                        <ViewResolver
+                                            key={`workflow-structure-${activeWorkflowId}`}
+                                            type={"workflow"}
+                                            view={"workflowVisCard"}
+                                            ref={leftRef}
+                                            workflow={component}
+                                            workflow_id={activeWorkflowId}
+                                            component_id={component?.component_id}
+                                            component={component}
+                                            callback={loadData}
+                                            {...parsms}
+                                        />
+                                        <ViewResolver
+                                            key={`workflow-analysis-${activeWorkflowId}`}
+                                            view={"analysisPage"}
+                                            workflow_id={activeWorkflowId}
+                                            title={zh ? "分析记录" : "Analysis Runs"}
+                                        />
+                                    </div>
+                                ) : (
+                                    <ViewResolver
+                                        type={"workflow"}
+                                        store={component}
+                                        setView={setView}
+                                        ref={leftRef}
+                                        store_id={component?.store_id}
+                                        relation_id={component?.relation_id}
+                                        workflow_id={activeWorkflowId}
+                                        workflow={component}
+                                        callback={loadData}
+                                        component_id={component?.component_id}
+                                        component={component}
+                                        operatePipeline={operatePipeline}
+                                        project={project_id}
+                                        componentLayout={componentLayout}
+                                        view={view}
+                                        {...parsms}
+                                    />
+                                )}
+                            </div>
                         </>
                     ) : (
                     <div className="workflow-panel-placeholder">

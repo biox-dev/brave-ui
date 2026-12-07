@@ -1,15 +1,37 @@
 import PipelineFlow from "@/components/workflow/pipeline-flow"
-import { Button, Card, Space, Spin } from "antd"
-import { FC, useEffect, useMemo, useState } from "react"
+import { Button, Card, Empty, Space, Spin } from "antd"
+import { FC, ReactNode, useEffect, useMemo, useState } from "react"
 import { ReloadOutlined } from '@ant-design/icons'
 import { colors } from "@/utils/utils"
 import { useGlobalMessage } from "@/hooks/useGlobalMessage"
 import { useComponentStore } from "@/event-bus/stores/components"
 import { http } from "@/api/client/http"
+import { useI18n } from "@/hooks/useI18n"
+
 type Prop = {
     workflow_id: string
+    /**
+     * 只读预览（概览页默认模式）：复用同一套 React Flow 画布，
+     * 仅关闭拖拽 / 连线 / 选中 / 删除，不另做静态图。
+     */
+    readOnly?: boolean
+    /** 画布高度，编辑模式占满视口，概览预览使用更紧凑的高度。 */
+    height?: number | string
+    /** 卡片标题，由外层预览 / 编辑切换决定。 */
+    title?: ReactNode
+    /** 卡片右上角附加操作（预览 / 编辑切换、视图切换等），渲染在保存 / 刷新之前。 */
+    headerExtra?: ReactNode
 }
-const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
+
+const WorkflowVisComponent: FC<Prop> = ({
+    workflow_id,
+    readOnly = false,
+    height,
+    title,
+    headerExtra,
+}) => {
+    const { locale } = useI18n()
+    const zh = locale !== "en_US"
 
     const componentColorMap: Record<string, string> = {
         qc: '#2F54EB',
@@ -149,12 +171,14 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
     }, [])
     const { register, unregister } = useComponentStore();
     useEffect(() => {
+        // 只读预览不向外部提供加节点 / 保存能力。
+        if (readOnly || !workflow_id) return;
         register("graph", workflow_id, instance);
         return () => {
             // debugger
             unregister("graph", workflow_id, instance);
         }
-    }, []);
+    }, [readOnly, workflow_id, instance, register, unregister]);
     const getInitialNodesV2 = (nodes: any) => {
         // const nodes = data?.nodes
         if (!nodes) return []
@@ -212,21 +236,38 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
 
     return <Card
         size="small"
-        extra={<Space>
-            <Button size="small" color="cyan" variant="solid" onClick={save}>保存</Button>
-            <Button size="small" color="cyan" variant="solid" onClick={loadData} icon={<ReloadOutlined />}></Button>
+        title={title}
+        extra={<Space size="small" wrap>
+            {headerExtra}
+            {readOnly ? null : (
+                <Button size="small" color="cyan" variant="solid" onClick={save}>
+                    {zh ? "保存" : "Save"}
+                </Button>
+            )}
+            <Button size="small" color="cyan" variant="solid" onClick={loadData} icon={<ReloadOutlined />} />
         </Space>}
     >
         {/* {JSON.stringify(edges)} */}
         {/* <pre>{JSON.stringify(data, null, 2)}</pre> */}
         {/* {JSON.stringify(nodes)} */}
         <Spin spinning={loading}>
-            <PipelineFlow
-                nodes={nodes}
-                edges={edges}
-                setNodes={setNodes}
-                setEdges={setEdges}
-            ></PipelineFlow>
+            {!loading && nodes.length === 0 ? (
+                <div style={{ padding: "48px 16px" }}>
+                    <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={zh ? "暂无工作流结构" : "No workflow structure yet"}
+                    />
+                </div>
+            ) : (
+                <PipelineFlow
+                    nodes={nodes}
+                    edges={edges}
+                    setNodes={setNodes}
+                    setEdges={setEdges}
+                    readOnly={readOnly}
+                    height={height}
+                ></PipelineFlow>
+            )}
         </Spin>
 
     </Card>

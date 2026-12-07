@@ -56,6 +56,18 @@
   padding: 14px 16px 16px;
 }
 
+/* 概览页：工作流结构在上、分析记录在下，同页纵向排列。 */
+.workflow-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 画布卡片：内容区只留一圈细边距，让结构图占满可用宽度。 */
+.workflow-overview > .ant-card:first-child > .ant-card-body {
+  padding: 8px;
+}
+
 .workflow-panel-placeholder {
   display: flex;
   align-items: center;
