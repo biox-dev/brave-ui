@@ -10,7 +10,43 @@ import { useStoreForm } from "@/context/form/FormProvider";
 import { invoke } from "@/core/ui-system/invokeV2";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { getFileColumnsApi } from "@/api/data";
-import { AppendFields } from "../append/append-fields";
+import { BaseInput } from "../base/base-input";
+import { BaseInputNumber } from "../base/base-input-number";
+import { BaseSelect } from "../base/base-select";
+import { BaseTextAreaNum } from "../base/base-textarea-num";
+
+/**
+ * Renders the `append` sub-fields of a FileSelect row. Only the `Base*` children
+ * are supported (see `registry/meta.ts → appendTypes`); each child is given the
+ * row's name as prefix so its value lands under `<row>.<child>`.
+ */
+const AppendBaseFields: FC<{ append?: any; prefix: any[] }> = ({
+  append,
+  prefix,
+}) => {
+  if (!Array.isArray(append)) return null;
+
+  return (
+    <>
+      {append.map((item: any, index: number) => {
+        const { name, type, ...rest } = item;
+        const childName = [...prefix, name];
+        return (
+          <div key={index}>
+            {type === "BaseTextAreaNum" && (
+              <BaseTextAreaNum name={childName} {...rest} />
+            )}
+            {type === "BaseSelect" && <BaseSelect name={childName} {...rest} />}
+            {type === "BaseInput" && <BaseInput name={childName} {...rest} />}
+            {type === "BaseInputNumber" && (
+              <BaseInputNumber name={childName} {...rest} />
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+};
 
 export const FileSelect: FC<any> = ({
   label,
@@ -345,7 +381,7 @@ export const FileSelect: FC<any> = ({
           </div>
         ))}
 
-      <AppendFields append={append} prefix={[name]} />
+      <AppendBaseFields append={append} prefix={[name]} />
     </>
   );
 };

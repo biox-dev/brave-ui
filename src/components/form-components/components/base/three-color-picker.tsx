@@ -3,7 +3,7 @@
 import { Col, Flex, Form, Row, Tooltip } from "antd";
 import { QuestionCircleOutlined } from "@ant-design/icons";
 import { FC, useEffect, useState } from "react";
-import { ColorPickerComp } from "../shared/color-picker";
+import { ColorPickerComp } from "./color-picker";
 
 export const ThreeColorPicker: FC<any> = ({
   label,

@@ -16,9 +16,7 @@ export type ComponentCategory =
   | "basic"
   | "layout"
   | "select"
-  | "assay"
-  | "collected"
-  | "params";
+  | "collected";
 
 /**
  * A logical block of properties. `ComponentMeta.groups` lists the blocks an item

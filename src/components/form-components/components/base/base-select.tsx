@@ -3,7 +3,7 @@
 // item's `dataKey` / `resolver.accept_formats`).
 import { Form } from "antd";
 import { FC } from "react";
-import { BasicSelect } from "../shared/basic-select";
+import { BasicSelect } from "./basic-select";
 
 export const BaseSelect: FC<any> = ({
   extra,

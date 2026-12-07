@@ -1,4 +1,4 @@
-// src/components/form-components/components/shared/color-picker.tsx
+// src/components/form-components/components/base/color-picker.tsx
 // Colour picker whose presets come from the project parameter
 // (`projParameter.colors`). Emits a hex string.
 import { Col, ColorPicker, ColorPickerProps, Divider, Row } from "antd";

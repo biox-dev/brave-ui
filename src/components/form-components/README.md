@@ -11,17 +11,12 @@ form-components/
 ├── render-from-json.tsx     # lazy 包装器
 ├── registry/                # ★ 组件类型目录（无任何依赖，编辑器也会 import）
 │   ├── types.ts             #   ComponentMeta / PropGroupKey / DataFieldKey ...
-│   ├── meta.ts              #   type → 描述（分组、默认值、可编辑字段、append 子类型）
+│   ├── meta.ts              #   type → 描述（分组、默认值、可编辑字段）
 │   └── index.ts             #   查询辅助函数（getComponentMeta / createSchemaItem ...）
-├── components/              # 组件实现，按领域分目录
+├── components/              # 组件实现
 │   ├── index.ts             #   COMPONENT_IMPLEMENTATIONS: type → 组件
-│   ├── append/              #   append 子字段渲染
-│   ├── base/                #   Input / Select / Switch / ColorPicker / Divider ...
-│   ├── select/              #   FilterSelect / MetaphlanCladeSelect / GroupCompareSelect
-│   ├── assay/               #   SelectAssay / Nest* / GroupSelectAssayButton
-│   ├── collected/           #   Collected*（依赖上游分析结果列）
-│   ├── params/              #   DifferenceAnalysisConditions / HeatmapParams
-│   └── shared/              #   BasicSelect / ColorPickerComp / GroupSelect(Assay|Button)
+│   ├── base/                #   BaseInput / BaseSelect / BaseSwitch / BaseColorPicker ...
+│   └── collected/           #   FileSelect（collected-assay-select）/ DatasetSelect
 └── core/
     ├── depends.ts           # checkDepends / extractDependsNames
     ├── components-render.tsx# 解析 data 并渲染单个 item

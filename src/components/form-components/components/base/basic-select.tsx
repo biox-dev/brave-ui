@@ -1,4 +1,4 @@
-// src/components/form-components/components/shared/basic-select.tsx
+// src/components/form-components/components/base/basic-select.tsx
 // The select used by every "Base*"-select style component. Adds two behaviours
 // on top of antd's `Select`:
 //   • case-insensitive search over `label`
