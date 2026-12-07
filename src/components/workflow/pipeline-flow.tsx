@@ -473,6 +473,8 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
         })}
       </div>
 
+      {/* 工作流输入节点由后端按 inputs.columns 注入，只用于展示，不提供脚本编辑入口。 */}
+      {!data.isWorkflowInput && (
       <div
         style={{
           position: 'absolute',
@@ -546,6 +548,7 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
           }}
         />
       </div>
+      )}
     </div>
   );
 });

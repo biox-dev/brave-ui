@@ -20,6 +20,8 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
         expression: '#52C41A',
         report: '#D48806',
         script: '#1D39C4',
+        // 工作流输入节点是后端在可视化时注入的虚拟节点，用一个中性的输入色区分。
+        input: '#5B8FF9',
     }
 
     const getStableColor = (node: any) => {
@@ -64,7 +66,13 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
         if (resp.data?.nodes) {
             const nodes = getInitialNodesV2(resp.data.nodes)
             setNodes(nodes)
-            setEdges(resp.data.edges || [])
+            // 后端不持久化 edge.id，可视化接口可能补充；这里兜底生成，
+            // 保证 React Flow 始终拿到稳定且唯一的 id。
+            const edges = (resp.data.edges || []).map((edge: any) => ({
+                ...edge,
+                id: edge.id || `xy-edge__${edge.source}${edge.sourceHandle || ''}-${edge.target}${edge.targetHandle || ''}`,
+            }))
+            setEdges(edges)
         }
 
         setLoading(false)
@@ -94,7 +102,9 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
             script_id: node.script_id,
             node_id:node.node_id,
             type: 'custom',
-           
+            // virtual / is_workflow_input 是后端注入的展示节点标记，保存时需过滤。
+            virtual: node?.virtual,
+            is_workflow_input: node?.is_workflow_input,
             position: position,
             scatter:node?.scatter,
             // {
@@ -109,6 +119,7 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
                 script_db_id: node.script_db_id,
                 script_id: node.script_id,
                 componentType: node.component_type || node.type || 'script',
+                isWorkflowInput: !!node.is_workflow_input,
                 bioMeta: {
                     assay: node?.assay || node?.meta?.assay,
                     organism: node?.organism || node?.meta?.organism,
@@ -156,24 +167,37 @@ const WorkflowVisComponent: FC<Prop> = ({ workflow_id }) => {
     }
 
     const save = async () => {
-        // const edgesParams = edges.map(edge => ({
-        //     source: edge.source,
-        //     sourceHandle: edge.sourceHandle,
-        //     target: edge.target,
-        //     targetHandle: edge.targetHandle,
-        // }));
-        console.log(nodes)
-        const nodesParams = nodes.map(node => ({
-            node_id: node.node_id,
-            script_id:node.script_id,
-            scatter: node?.scatter,
-            position: node.position,
-            // color: node.data.color,
-        }));
+        // 工作流输入节点/边是后端在可视化时按 inputs.columns 生成的派生视图，
+        // 只用于展示，不写回 dag_definition。
+        const virtualNodeIds = new Set(
+            nodes.filter((node: any) => node.virtual || node.is_workflow_input).map((node: any) => node.id),
+        );
+
+        const nodesParams = nodes
+            .filter((node: any) => !virtualNodeIds.has(node.id))
+            .map((node: any) => ({
+                node_id: node.node_id,
+                script_id: node.script_id,
+                scatter: node?.scatter,
+                position: node.position,
+            }));
+
+        // edges 只保留 DAG 语义字段，不持久化 id（可由四元组派生），
+        // 同时剔除虚拟输入边以及任何引用虚拟节点的边。
+        const edgesParams = edges
+            .filter((edge: any) => !edge.virtual
+                && !virtualNodeIds.has(edge.source)
+                && !virtualNodeIds.has(edge.target))
+            .map((edge: any) => ({
+                source: edge.source,
+                sourceHandle: edge.sourceHandle,
+                target: edge.target,
+                targetHandle: edge.targetHandle,
+            }));
 
         const params = {
             nodes: nodesParams,
-            edges: edges,
+            edges: edgesParams,
         }
         // 只更新 dag_definition，后端 /workflow/save-workflow-dag 不会动 name/tags/store_id 等字段
         await http.post("/workflow/save-workflow-dag", {
