@@ -58,6 +58,8 @@ const AnalysisWorkflowPreview: FC<AnalysisWorkflowPreviewProps> = ({
             setNodes={setNodes}
             setEdges={setEdges}
             readOnly
+            // 侧栏里的运行态预览默认收起端口，只保留 IN/OUT 数量，节点更紧凑。
+            collapsePorts
             height={height}
         />
     </Spin>

@@ -11,9 +11,9 @@ import {
   applyNodeChanges,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Popover, Tag, Tooltip, theme } from 'antd';
-import { CodeOutlined, EditOutlined } from '@ant-design/icons';
+import { CodeOutlined, DownOutlined, EditOutlined, UpOutlined } from '@ant-design/icons';
 
 import { memo } from 'react';
 import { useOutletContext } from 'react-router';
@@ -132,6 +132,7 @@ export default function App({
   setEdges,
   readOnly = false,
   height = '60vh',
+  collapsePorts = false,
 }: {
   nodes: Node[];
   edges: Edge[];
@@ -141,6 +142,11 @@ export default function App({
   readOnly?: boolean;
   /** 画布高度，编辑页占满视口，概览页传入更紧凑的值。 */
   height?: number | string;
+  /**
+   * 端口默认折叠：快照预览等窄面板场景下，节点默认只显示 IN/OUT 数量，
+   * 端口标签隐藏（Handle 仍保留，边不会断），可点击节点上的 Ports 按钮展开。
+   */
+  collapsePorts?: boolean;
 }) {
   const { token } = theme.useToken();
   const isDark = token.colorBgBase === '#000';
@@ -222,14 +228,25 @@ export default function App({
     return () => window.removeEventListener('keydown', handleDeleteKey);
   }, [deleteSelectedElements, readOnly]);
 
-  // 只读时把标记透传给节点，节点内部据此隐藏脚本 / 编辑入口。
+  // 只读 / 端口折叠都通过 data 透传给节点，节点内部据此调整渲染。
   const displayNodes = useMemo(
-    () => (readOnly
-      ? nodes.map((node: any) => (
-        node?.data?.readOnly ? node : { ...node, data: { ...node.data, readOnly: true } }
-      ))
-      : nodes),
-    [nodes, readOnly],
+    () => nodes.map((node: any) => {
+      const data = node?.data || {};
+      const needsReadOnly = readOnly && !data.readOnly;
+      const needsCollapsePorts = collapsePorts && data.collapsePorts === undefined;
+      if (!needsReadOnly && !needsCollapsePorts) {
+        return node;
+      }
+      return {
+        ...node,
+        data: {
+          ...data,
+          ...(needsReadOnly ? { readOnly: true } : {}),
+          ...(needsCollapsePorts ? { collapsePorts: true } : {}),
+        },
+      };
+    }),
+    [nodes, readOnly, collapsePorts],
   );
 
   // const loadData = async () => {
@@ -333,6 +350,16 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
   const cardBg = token.colorBgContainer;
   const titleColor = token.colorText;
   const subTextColor = token.colorTextSecondary;
+
+  // 端口折叠：快照预览默认折叠（只保留 IN/OUT 数量），点节点上的 Ports 按钮展开。
+  // 折叠时 Handle 仍渲染（叠在节点左右中点），保证已有边不断且可正常定位。
+  const [portsExpanded, setPortsExpanded] = useState(!data.collapsePorts);
+  const canTogglePorts = data.collapsePorts !== undefined;
+  const portsCollapsed = !portsExpanded;
+  const portAreaHeight = portsCollapsed
+    ? 16
+    : Math.max(inputs.length, outputs.length) * PORT_ROW_HEIGHT + 4;
+  const portTop = (index: number) => (portsCollapsed ? 2 : 16 + index * PORT_ROW_HEIGHT);
 
   // 运行态预览（RuntimeSnapshot 注入）：展示该节点下每个状态的 job 数量。
   const runtime = data.runtime as WorkflowVisRuntime | undefined;
@@ -443,6 +470,30 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
             {String(bioMeta.assay).slice(0, 14)}
           </Tag>
         ) : null}
+        {canTogglePorts ? (
+          <Button
+            size="small"
+            type="text"
+            onMouseDown={(e) => {
+              // 避免在可编辑画布上点击按钮时触发节点拖拽。
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={() => setPortsExpanded((prev) => !prev)}
+            icon={portsExpanded ? <UpOutlined /> : <DownOutlined />}
+            style={{
+              marginInlineStart: 'auto',
+              height: 20,
+              paddingInline: 4,
+              fontSize: 10,
+              // 只读预览时 React Flow 会给节点容器设 pointer-events:none
+              // （不可拖拽 / 不可选中 / 不可连线），这里显式恢复按钮可点击。
+              pointerEvents: 'auto',
+            }}
+          >
+            {portsExpanded ? 'Hide' : 'Ports'}
+          </Button>
+        ) : null}
       </div>
 
       {runtimeStatusItems.length > 0 ? (
@@ -499,12 +550,12 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
       <div
         style={{
           position: 'relative',
-          minHeight: Math.max(inputs.length, outputs.length) * PORT_ROW_HEIGHT + 4,
+          minHeight: portAreaHeight,
           padding: '2px 0',
         }}
       >
         {inputs.map((input: any, index: number) => {
-          const top = 16 + index * PORT_ROW_HEIGHT;
+          const top = portTop(index);
           const portColor = inferPortColor(input);
 
           return (
@@ -526,31 +577,33 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
                     boxShadow: selected ? `0 0 0 2px ${portColor}33` : 'none',
                   }}
                 />
-                <Tooltip title={formatPortTitle(input)}>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: top - 9,
-                      left: 14,
-                      maxWidth: 108,
-                      fontSize: 11,
-                      lineHeight: '18px',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      color: subTextColor,
-                    }}
-                  >
-                    {input?.display_name || input?.id}
-                  </div>
-                </Tooltip>
+                {portsCollapsed ? null : (
+                  <Tooltip title={formatPortTitle(input)}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: top - 9,
+                        left: 14,
+                        maxWidth: 108,
+                        fontSize: 11,
+                        lineHeight: '18px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        color: subTextColor,
+                      }}
+                    >
+                      {input?.display_name || input?.id}
+                    </div>
+                  </Tooltip>
+                )}
               </>
             </Popover>
           );
         })}
 
         {outputs.map((output: any, index: number) => {
-          const top = 16 + index * PORT_ROW_HEIGHT;
+          const top = portTop(index);
           const portColor = inferPortColor(output);
 
           return (
@@ -572,106 +625,114 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
                     boxShadow: selected ? `0 0 0 2px ${portColor}33` : 'none',
                   }}
                 />
-                <Tooltip title={formatPortTitle(output)}>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: top - 9,
-                      right: 14,
-                      maxWidth: 108,
-                      fontSize: 11,
-                      lineHeight: '18px',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      textAlign: 'right',
-                      color: subTextColor,
-                    }}
-                  >
-                    {output?.display_name || output?.id}
-                  </div>
-                </Tooltip>
+                {portsCollapsed ? null : (
+                  <Tooltip title={formatPortTitle(output)}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: top - 9,
+                        right: 14,
+                        maxWidth: 108,
+                        fontSize: 11,
+                        lineHeight: '18px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        textAlign: 'right',
+                        color: subTextColor,
+                      }}
+                    >
+                      {output?.display_name || output?.id}
+                    </div>
+                  </Tooltip>
+                )}
               </>
             </Popover>
           );
         })}
       </div>
 
-      {/* 工作流输入节点由后端按 inputs.columns 注入，只用于展示，不提供脚本编辑入口。 */}
-      {!data.isWorkflowInput && !isReadOnly && (
-      <div
-        style={{
-          position: 'absolute',
-          right: 8,
-          bottom: 6,
-          display: 'flex',
-          gap: 6,
-        }}
-      >
-        <Button
-          type="text"
-          size="small"
-          icon={<CodeOutlined style={{ fontSize: 11 }} />}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            invoke.scriptCode.open(
-              { script_id: data.script_db_id },
-              {
-                width: "60%",
-                title: `Code - ${data.label}`,
-              }
-            );
-          }}
+      {/* 工作流输入节点由后端按 inputs.columns 注入，只用于展示，不提供脚本入口。
+          Code 按钮在预览模式下也保留（只读查看脚本），Edit 仅在编辑模式出现。 */}
+      {!data.isWorkflowInput && (
+        <div
           style={{
-            color: subTextColor,
-            background: token.colorFillTertiary,
-            borderRadius: 6,
-            width: 20,
-            height: 20,
-            minWidth: 20,
-            padding: 0,
-            lineHeight: 1,
+            position: 'absolute',
+            right: 8,
+            bottom: 6,
+            display: 'flex',
+            gap: 6,
+            // 预览模式下 React Flow 会给节点容器设 pointer-events:none，
+            // 这里显式恢复操作按钮可点击（与 Ports 按钮同因）。
+            pointerEvents: 'auto',
           }}
-        />
-        <Button
-          type="text"
-          size="small"
-          icon={<EditOutlined style={{ fontSize: 11 }} />}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            // console.log("Edit details for node", data.script_id);
-            invoke.createOrUpdateScript.openAsync(
-              {
-                script_id: data.script_db_id,
-              },
-              {
-                width: "60%",
-                title: `Edit - ${data.label}`,
-              }
-            );
-          }}
-          style={{
-            color: subTextColor,
-            background: token.colorFillTertiary,
-            borderRadius: 6,
-            width: 20,
-            height: 20,
-            minWidth: 20,
-            padding: 0,
-            lineHeight: 1,
-          }}
-        />
-      </div>
+        >
+          <Button
+            type="text"
+            size="small"
+            icon={<CodeOutlined style={{ fontSize: 11 }} />}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              invoke.scriptCode.open(
+                { script_id: data.script_db_id },
+                {
+                  width: "60%",
+                  title: `Code - ${data.label}`,
+                }
+              );
+            }}
+            style={{
+              color: subTextColor,
+              background: token.colorFillTertiary,
+              borderRadius: 6,
+              width: 20,
+              height: 20,
+              minWidth: 20,
+              padding: 0,
+              lineHeight: 1,
+            }}
+          />
+          {isReadOnly ? null : (
+            <Button
+              type="text"
+              size="small"
+              icon={<EditOutlined style={{ fontSize: 11 }} />}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // console.log("Edit details for node", data.script_id);
+                invoke.createOrUpdateScript.openAsync(
+                  {
+                    script_id: data.script_db_id,
+                  },
+                  {
+                    width: "60%",
+                    title: `Edit - ${data.label}`,
+                  }
+                );
+              }}
+              style={{
+                color: subTextColor,
+                background: token.colorFillTertiary,
+                borderRadius: 6,
+                width: 20,
+                height: 20,
+                minWidth: 20,
+                padding: 0,
+                lineHeight: 1,
+              }}
+            />
+          )}
+        </div>
       )}
     </div>
   );
