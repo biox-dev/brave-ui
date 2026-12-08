@@ -1,6 +1,6 @@
 import { FC, useEffect } from "react"
 import { useParams } from "react-router"
-import AnalysisToolsComp from "../components-relation/tools/anlaysis-component"
+import AnalysisViewLayout from "../components-relation/tools/analysis-view-layout"
 import { useStoreRender } from "@/context/render/RenderProvider"
 
 /**
@@ -36,7 +36,7 @@ const AnalysisReport: FC<AnalysisReportProps> = ({ analysisId: analysisIdProp })
     }
 
     return (
-        <AnalysisToolsComp
+        <AnalysisViewLayout
             analysisId={analysisId}
             panelView="analysisNodePanel"
         />

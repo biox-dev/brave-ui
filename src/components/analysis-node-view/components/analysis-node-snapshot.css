@@ -1,0 +1,90 @@
+/* 分析快照卡片：容器查询驱动，面板被拖窄时自动收缩为单列，不依赖整页断点。 */
+.analysis-snapshot {
+    container-type: inline-size;
+    min-width: 0;
+}
+
+.analysis-snapshot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    margin-bottom: 6px;
+}
+
+.analysis-snapshot-state {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.analysis-snapshot-state .ant-typography {
+    min-width: 0;
+    font-size: 12px;
+}
+
+.analysis-snapshot-state-dot {
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #52c41a;
+}
+
+.analysis-snapshot-percent {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+/* auto-fill + minmax：宽时多列，窄时自动降到 1~2 列，不会挤成半截文字。 */
+.analysis-snapshot-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    margin-top: 10px;
+}
+
+.analysis-snapshot-stat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 10px;
+    border: 1px solid rgba(5, 5, 5, 0.06);
+    border-radius: 8px;
+    background: #fafafa;
+}
+
+.analysis-snapshot-stat-dot {
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+.analysis-snapshot-stat-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.analysis-snapshot-stat-value {
+    flex: 0 0 auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 360px) {
+    .analysis-snapshot-stats {
+        gap: 6px;
+        grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    }
+
+    .analysis-snapshot-stat {
+        padding: 4px 8px;
+    }
+}

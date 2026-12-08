@@ -6,7 +6,7 @@ import ComponentsDetailsRender from '../../../core/ui-renderer/ComponentsDetails
 import { Card, Col, Divider, Flex, Row, Segmented, Space } from 'antd';
 import ResultList from '@/components/result-list';
 import { useStoreRender } from '@/context/render/RenderProvider';
-import AnalysisToolsComp from './anlaysis-component';
+import AnalysisViewLayout from './analysis-view-layout';
 import { renderCloseViewButton, renderViewButton } from '@/utils/render-view-btn';
 import { useSideViewContext } from '@/context/side/SideViewContext';
 
@@ -53,12 +53,12 @@ const AnalysisTools = ({ operatePipeline, component }: any) => {
         </Flex>
         <Divider></Divider>
 
-        <AnalysisToolsComp
+        <AnalysisViewLayout
             operatePipeline={operatePipeline}
             component={component}
             analysisId={analysisId}
             panelView={toolsPanelView}
-        ></AnalysisToolsComp>
+        ></AnalysisViewLayout>
     </>
 
 }

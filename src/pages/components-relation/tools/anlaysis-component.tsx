@@ -8,7 +8,7 @@ import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from '@/components/edi
 /**
  * 分析工具视图容器：统一输出「标题栏 + 内容 + 右侧参数面板」的页面骨架。
  */
-const AnalysisToolsComp = ({ operatePipeline, analysisId, component, panelView, title }: any) => {
+const AnalysisViewLayout = ({ operatePipeline, analysisId, component, panelView, title }: any) => {
     const [paramsOpen, setParamsOpen] = useState(false)
 
     return <ParamsPanelLayout
@@ -61,5 +61,5 @@ const AnalysisToolsComp = ({ operatePipeline, analysisId, component, panelView, 
 }
 
 
-export default AnalysisToolsComp;
+export default AnalysisViewLayout;
 

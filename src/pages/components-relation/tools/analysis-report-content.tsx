@@ -6,7 +6,7 @@ import ComponentsDetailsRender from '../../../core/ui-renderer/ComponentsDetails
 import { Card, Col, Row, Segmented } from 'antd';
 import ResultList from '@/components/result-list';
 import { useStoreRender } from '@/context/render/RenderProvider';
-import AnalysisToolsComp from './anlaysis-component';
+import AnalysisViewLayout from './analysis-view-layout';
 
 const AnalysisReportContent = ({ analysisId }: any) => {
 
@@ -15,10 +15,10 @@ const AnalysisReportContent = ({ analysisId }: any) => {
 
 
     return <Card size='small'>
-        <AnalysisToolsComp
+        <AnalysisViewLayout
             analysisId={analysisId}
             panelView={"analysisResultView"}
-        ></AnalysisToolsComp>
+        ></AnalysisViewLayout>
 
 
     </Card>

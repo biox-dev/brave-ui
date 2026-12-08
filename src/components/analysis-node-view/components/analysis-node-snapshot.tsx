@@ -1,12 +1,10 @@
-import { Button, Card, Col, Empty, Popconfirm, Progress, Row, Space, Spin, Switch, Tooltip, Typography } from "antd";
-import axios from "axios";
+import { Button, Card, Empty, Progress, Spin, Typography } from "antd";
 import { FC, useEffect, useMemo, useState } from "react";
-import { ExportOutlined, LoadingOutlined, RedoOutlined } from "@ant-design/icons";
+import { LoadingOutlined, RedoOutlined } from "@ant-design/icons";
 import { useComponentStore } from "@/event-bus/stores/components";
-import { useGlobalMessage } from "@/hooks/useGlobalMessage";
-import { useSelector } from "react-redux";
-import { stopAnalysisApi } from "@/api/analysisv1";
 import { http } from "@/api/client/http";
+import { useI18n } from "@/hooks/useI18n";
+import "./analysis-node-snapshot.css";
 const STATUS_ORDER = [
     "pending",
     "ready",
@@ -19,13 +17,23 @@ const STATUS_ORDER = [
 
 ];
 
+/** 状态色点：窄面板下用颜色区分状态，文字由 CSS 负责省略。 */
+const STATUS_COLOR: Record<string, string> = {
+    pending: "#8c8c8c",
+    ready: "#1677ff",
+    submitted: "#722ed1",
+    running: "#13c2c2",
+    cached: "#faad14",
+    done: "#52c41a",
+    failed: "#ff4d4f",
+};
+
 
 const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(false);
-    const message = useGlobalMessage()
-    const [isCache, setIsCache] = useState(false);
-    const { containerURL } = useSelector((state: any) => state.user);
+    const { locale } = useI18n()
+    const zh = locale !== "en_US"
 
     const loadData = async () => {
         // /analysis-runtime/snapshot
@@ -35,7 +43,6 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
                 analysis_id
             })
             setData(resp.data);
-            setIsCache(resp.data.is_cache)
         } finally {
             setLoading(false);
         }
@@ -50,25 +57,16 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
     const { register, unregister } = useComponentStore();
 
     const instance = useMemo(() => {
-        // const analysis_node_id = selectedSample?.analysis_node_id
         return {
             analysisDone: (args: any) => {
-                console.log("AnalysisNodeSnapshot analysisDone", args, data)
+                console.log("AnalysisNodeSnapshot analysisDone", args)
                 loadData()
 
             },
             analysisStarted: (args: any) => {
-                console.log("AnalysisNodeSnapshot analysisStarted", args, data)
+                console.log("AnalysisNodeSnapshot analysisStarted", args)
                 loadData()
             },
-            
-            // dagStarted: (args: any) => {
-            //     console.log("AnalysisNodeSnapshot dagStarted", args, data)
-            //     loadData()
-            // }, dagDone: (args: any) => {
-            //     console.log("AnalysisNodeSnapshot dagDone", args, data)
-            //     loadData()
-            // }
         }
     }, [analysis_id])
 
@@ -78,23 +76,24 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
         return () => {
             unregister("analysis", analysis_id, instance);
         }
-    }, [analysis_id]);
+    }, [analysis_id, instance, register, unregister]);
 
     if (!analysis_id) {
         return <Empty description="No analysis ID provided" />
     }
 
-    // if (loading) {
-    //     return <Spin />;
-    // }
-
-    // if (!data) {
-    //     return <Empty description="No snapshot data" />;
-    // }
-
 
     const statusCount = data?.status_count || {};
     const completionPercent = Number(data?.completion_percent || 0);
+    const running = Boolean(data?.running_info);
+    const failed = !running && data?.status === "failed";
+    const stateText = !data
+        ? (zh ? "加载中" : "Loading")
+        : running
+            ? (zh ? "分析进行中" : "Analysis Running")
+            : failed
+                ? (zh ? "分析失败" : "Analysis Failed")
+                : (zh ? "分析已完成" : "Analysis Completed");
     // 按照预定义顺序展示状态，未定义状态排在后面
     const statusItems = Object.entries(statusCount).sort(([a], [b]) => {
         const aIndex = STATUS_ORDER.indexOf(a);
@@ -104,119 +103,53 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
         return safeA - safeB;
     });
 
-    return <>
-        <Card title="Analysis Snapshot" size="small"
-            variant="borderless"
-            style={{ boxShadow: "none" }}
-            extra={<Space>
-                {/* {data?.server_status == "running" ?
+    return <Card
+        className="analysis-snapshot"
+        title={zh ? "分析快照" : "Analysis Snapshot"}
+        size="small"
+        variant="borderless"
+        style={{ boxShadow: "none" }}
+        extra={<Button onClick={loadData} icon={<RedoOutlined />} size="small" loading={loading} />}
+    >
+        <Spin spinning={loading} tip={zh ? "正在加载快照数据..." : "Loading snapshot data..."}>
+            <div className="analysis-snapshot-head">
+                <span className="analysis-snapshot-state">
+                    {!data || running
+                        ? <Spin indicator={<LoadingOutlined spin />} size="small" />
+                        : <span
+                            className="analysis-snapshot-state-dot"
+                            style={{ background: failed ? "#ff4d4f" : "#52c41a" }}
+                        />}
+                    <Typography.Text type="secondary" ellipsis>{stateText}</Typography.Text>
+                </span>
+                <Typography.Text strong className="analysis-snapshot-percent">{completionPercent}%</Typography.Text>
+            </div>
+            <Progress
+                percent={Math.max(0, Math.min(100, completionPercent))}
+                status={running ? "active" : data?.status === "done" ? "success" : "normal"}
+                size="small"
+            />
 
-                    <>
-
-                        <Button size="small" color="red" variant="solid" onClick={async () => {
-                            // /run-dag-server/{analysis_id}
-                            // await axios.post(`/run-dag-server/${analysis_id}`)
-                            await stopAnalysisApi(analysis_id, "server")
-
-                        }}>Stop Dag Server</Button>
-                        <Tooltip title={<>
-                            {`${containerURL}/container/server-${analysis_id}/`}
-                        </>}>
-                            <ExportOutlined style={{ cursor: "pointer" }} onClick={() => {
-
-                                window.open(`${containerURL}/container/server-${analysis_id}/`, "_blank")
-                            }} />
-                        </Tooltip>
-                    </>
-
-                    :
-                    <Button size="small" color="cyan" variant="solid" onClick={async () => {
-                        // /run-dag-server/{analysis_id}
-                        await axios.post(`/run-dag-server/${analysis_id}`)
-                    }}>Dag Server</Button>
-
-
-                } */}
-
-
-
-
-
-                {/* {data?.status != "running" ?
-                    <Popconfirm title="Are you sure to run the entire DAG again?"
-                        onConfirm={async () => {
-                            // /run-dag/{analysis_id}
-                            await axios.post(`/run-dag/${analysis_id}?is_cache=${isCache}`)
-                        }}
-                    >
-                        <Button size="small" color="cyan" variant="solid">Run Dag</Button>
-
-                    </Popconfirm> :
-                    <>
-                        <Popconfirm title="Are you sure to stop the analysis?" onConfirm={async () => {
-                            await axios.post(`/analysis-runtime/running-dags/${analysis_id}/stop`)
-                            message.success("Analysis stopped!")
-                        }}>
-                            <Button size="small" color="red" variant="solid" >
-                                Stop
-                            </Button>
-                        </Popconfirm>
-
-
-                    </>
-
-                } */}
-                {/* <Switch size="small" checkedChildren="cache" unCheckedChildren="no-cache" disabled={data?.status == "running"} checked={isCache} onChange={setIsCache} /> */}
-
-                <Button onClick={loadData} icon={<RedoOutlined />} size="small" loading={loading}></Button>
-            </Space>}
-        >
-            <Spin spinning={loading} tip="Loading snapshot data...">
-                <Row gutter={[12, 12]}>
-                    <Col span={24}>
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                marginBottom: 6
-                            }}
-                        >
-                            <Typography.Text type="secondary">
-                                {!data?.running_info ? "Analysis Completed" : <Spin indicator={<LoadingOutlined spin />} size="small" />}
-
-                            </Typography.Text>
-                            <Typography.Text strong>{completionPercent}%</Typography.Text>
-                        </div>
-                        <Progress
-                            percent={Math.max(0, Math.min(100, completionPercent))}
-                            status={data?.running_info ? "active" :
-                                data?.status === "done" ? "success" : "normal"}
-                            size="small"
+            <div className="analysis-snapshot-stats">
+                {statusItems.map(([key, value]) => (
+                    <div className="analysis-snapshot-stat" key={key}>
+                        <span
+                            className="analysis-snapshot-stat-dot"
+                            style={{ background: STATUS_COLOR[key] || "#1677ff" }}
                         />
-                    </Col>
-
-                    {statusItems.map(([key, value]) => (
-                        <Col xs={12} sm={8} md={4} lg={3} key={key}>
-                            <Card size="small" bordered styles={{ body: { padding: "8px 12px" } }}>
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "space-between"
-                                    }}
-                                >
-                                    <Typography.Text type="secondary">{key}</Typography.Text>
-                                    <Typography.Text strong>{Number(value || 0)}</Typography.Text>
-                                </div>
-                            </Card>
-                        </Col>
-                    ))}
-                </Row>
-            </Spin>
-
-        </Card>
-    </>
+                        <Typography.Text
+                            type="secondary"
+                            className="analysis-snapshot-stat-label"
+                            ellipsis={{ tooltip: key }}
+                        >
+                            {key}
+                        </Typography.Text>
+                        <span className="analysis-snapshot-stat-value">{Number(value || 0)}</span>
+                    </div>
+                ))}
+            </div>
+        </Spin>
+    </Card>
 }
 
 export default AnalysisNodeSnapshot;

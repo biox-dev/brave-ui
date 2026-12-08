@@ -551,11 +551,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                                             type={"workflow"}
                                             view={"workflowVisCard"}
                                             ref={leftRef}
-                                            workflow={component}
                                             workflow_id={activeWorkflowId}
-                                            component_id={component?.component_id}
-                                            component={component}
-                                            callback={loadData}
                                             {...parsms}
                                         />
                                         <ViewResolver
