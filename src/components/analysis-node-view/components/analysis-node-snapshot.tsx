@@ -1,9 +1,10 @@
-import { Button, Card, Empty, Progress, Spin, Typography } from "antd";
+import { Button, Card, Divider, Empty, Progress, Spin, Typography } from "antd";
 import { FC, useEffect, useMemo, useState } from "react";
 import { LoadingOutlined, RedoOutlined } from "@ant-design/icons";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { http } from "@/api/client/http";
 import { useI18n } from "@/hooks/useI18n";
+import AnalysisWorkflowPreview from "./analysis-workflow-preview";
 import "./analysis-node-snapshot.css";
 const STATUS_ORDER = [
     "pending",
@@ -148,6 +149,22 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
                     </div>
                 ))}
             </div>
+
+            {/* 运行态 DAG 预览：与工作流编辑页同一套画布，只读并显示每个节点的 job 状态。 */}
+            {data?.dag_definition?.nodes?.length ? (
+                <>
+                    <Divider style={{ margin: "12px 0 8px" }} />
+                    <div className="analysis-snapshot-dag-title">
+                        <Typography.Text strong>{zh ? "运行态流程" : "Runtime DAG"}</Typography.Text>
+                        {data?.workflow_name ? (
+                            <Typography.Text type="secondary" ellipsis={{ tooltip: data.workflow_name }}>
+                                {data.workflow_name}
+                            </Typography.Text>
+                        ) : null}
+                    </div>
+                    <AnalysisWorkflowPreview dag={data.dag_definition} />
+                </>
+            ) : null}
         </Spin>
     </Card>
 }

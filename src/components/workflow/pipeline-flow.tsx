@@ -19,6 +19,7 @@ import { memo } from 'react';
 import { useOutletContext } from 'react-router';
 import { invoke } from '@/core/ui-system/invokeV2';
 import { useGlobalMessage } from '@/hooks/useGlobalMessage';
+import type { WorkflowVisRuntime } from '@/components/workflow/workflow-vis-node';
 
 // const initialNodes = [
 //   {
@@ -90,6 +91,33 @@ function inferPortColor(port: any): string {
   const kind = String(port?.type || port?.format || '').toLowerCase();
   return ioColorByKind[kind] || ioColorByKind.default;
 }
+
+/** 运行态状态色 + 展示顺序，与快照卡片的 STATUS_COLOR 保持一致。 */
+const RUNTIME_STATUS_COLOR: Record<string, string> = {
+  pending: '#8c8c8c',
+  ready: '#1677ff',
+  submitted: '#722ed1',
+  running: '#13c2c2',
+  cached: '#faad14',
+  done: '#52c41a',
+  failed: '#ff4d4f',
+  stopping: '#faad14',
+  stopped: '#8c8c8c',
+  skipped: '#8c8c8c',
+};
+
+const RUNTIME_STATUS_ORDER = [
+  'running',
+  'submitted',
+  'failed',
+  'done',
+  'cached',
+  'ready',
+  'pending',
+  'stopping',
+  'stopped',
+  'skipped',
+];
 
 function formatPortTitle(port: any): string {
   const primary = port?.display_name || port?.name || port?.id || 'port';
@@ -306,6 +334,21 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
   const titleColor = token.colorText;
   const subTextColor = token.colorTextSecondary;
 
+  // 运行态预览（RuntimeSnapshot 注入）：展示该节点下每个状态的 job 数量。
+  const runtime = data.runtime as WorkflowVisRuntime | undefined;
+  const runtimeCounts = runtime?.status_count || {};
+  const runtimeStatus = runtime?.status;
+  const runtimeStatusColor = runtimeStatus ? (RUNTIME_STATUS_COLOR[runtimeStatus] || subTextColor) : undefined;
+  const runtimeStatusItems = RUNTIME_STATUS_ORDER
+    .map((key) => [key, Number(runtimeCounts[key] || 0)] as const)
+    .filter(([, value]) => value > 0);
+  const runtimeJobLines = (runtime?.jobs || [])
+    .slice(0, 12)
+    .map((job) => `${job.name || job.sample_id || job.analysis_node_id || job.id || 'job'} · ${job.status || 'unknown'}`);
+  const runtimeJobTooltip = runtimeJobLines.length > 0
+    ? <div>{runtimeJobLines.map((line, index) => <div key={`${line}-${index}`}>{line}</div>)}</div>
+    : null;
+
   return (
     <div
       style={{
@@ -357,20 +400,35 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
           />
           {data.label}
         </div>
-        <Tag
-          color="default"
-          style={{
-            marginInlineEnd: 0,
-            borderRadius: 999,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            color: subTextColor,
-            background: token.colorFillQuaternary,
-            fontSize: 10,
-            textTransform: 'uppercase',
-          }}
-        >
-          {componentType}
-        </Tag>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {runtimeStatus ? (
+            <Tag
+              color={runtimeStatusColor}
+              style={{
+                marginInlineEnd: 0,
+                borderRadius: 999,
+                fontSize: 10,
+                textTransform: 'uppercase',
+              }}
+            >
+              {runtimeStatus}
+            </Tag>
+          ) : null}
+          <Tag
+            color="default"
+            style={{
+              marginInlineEnd: 0,
+              borderRadius: 999,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              color: subTextColor,
+              background: token.colorFillQuaternary,
+              fontSize: 10,
+              textTransform: 'uppercase',
+            }}
+          >
+            {componentType}
+          </Tag>
+        </div>
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -386,6 +444,40 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
           </Tag>
         ) : null}
       </div>
+
+      {runtimeStatusItems.length > 0 ? (
+        <Tooltip title={runtimeJobTooltip}>
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginBottom: 8,
+              fontSize: 11,
+              lineHeight: '16px',
+            }}
+          >
+            {runtimeStatusItems.map(([key, value]) => (
+              <span
+                key={key}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: subTextColor }}
+                title={`${key}: ${value}`}
+              >
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: RUNTIME_STATUS_COLOR[key] || subTextColor,
+                  }}
+                />
+                <span style={{ textTransform: 'capitalize' }}>{key}</span>
+                <strong style={{ color: titleColor, fontVariantNumeric: 'tabular-nums' }}>{value}</strong>
+              </span>
+            ))}
+          </div>
+        </Tooltip>
+      ) : null}
 
       {(bioMeta?.organism || bioMeta?.reference) && (
         <div
