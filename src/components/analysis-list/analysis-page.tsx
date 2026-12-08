@@ -6,7 +6,7 @@ import { useAnalysisPageQuery } from "@/hooks/usePaginationV2";
 import type { AnalysisItem } from "@/api/analysis";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { useStoreRender } from "@/context/render/RenderProvider";
-import AnalysisNodePanel from "../analysis-node-view/analysis-node-panel";
+import AnalysisToolsComp from "@/pages/components-relation/tools/anlaysis-component";
 import { http } from "@/api/client/http";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { useI18n } from "@/hooks/useI18n";
@@ -386,9 +386,10 @@ const AnalysisPage = ({
 
 
 			</Card>
+			
 			<div style={{ marginTop: "1rem" }}>
 				{analysisId && <>
-					<AnalysisNodePanel></AnalysisNodePanel>
+					<AnalysisToolsComp analysisId={analysisId} panelView="analysisNodePanel" />
 				</>}
 			</div>
 		</>

@@ -1,76 +1,65 @@
-import AnalysisList from '@/components/analysis-list';
-import AnalysisPanel, { CreateAnalysisComp, UpstreamAnalysisInput, UpstreamAnalysisOutput } from '@/components/analysis-sotware-panel'
-import { FC, useEffect, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router';
-import ComponentsDetailsRender from '../../../core/ui-renderer/ComponentsDetailsRender';
-import { Card, Col, Row, Segmented } from 'antd';
+import { useState } from 'react';
+import { Button, Tooltip } from 'antd';
+import { ControlOutlined } from '@ant-design/icons';
 import ViewResolver from '@/core/ui-renderer/ViewResolver';
+import PanelLayout from '@/components/common/panel-layout';
+import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from '@/components/edit-params/params-panel';
 
-const AnalysisToolsComp = ({ operatePipeline, analysisId,component,panelView }: any) => {
-    // const { project } = useOutletContext<any>()
-    const [rightPanel, setRightPanel] = useState<any>("editParamsPanel")
-    // const { analysisId, toolsPanelView, setRelation } = useStoreRender()
+/**
+ * 分析工具视图容器：统一输出「标题栏 + 内容 + 右侧参数面板」的页面骨架。
+ */
+const AnalysisToolsComp = ({ operatePipeline, analysisId, component, panelView, title }: any) => {
+    const [paramsOpen, setParamsOpen] = useState(false)
 
-   
-
-    // 
-
-
-    return <div style={{ marginTop: "0.5rem", marginBottom: "0.5rem" }}>
-        {/* {JSON.stringify(requestParam)} */}
-        <ViewResolver
-                    analysis_id={analysisId}
-                    relation_id={component?.relation_id}
-                    operatePipeline={operatePipeline}
-                    // project={project}
-                    component={component}
-                    view={panelView}
-                />
-        {/* <Row  >
-            <Col lg={16} sm={16} xs={24} style={{ paddingRight: "0.5rem" }}>
+    return <ParamsPanelLayout
+        open={paramsOpen && Boolean(analysisId)}
+        side="right"
+        panel={
+            <ParamsPanelDock
+                side="right"
+                title="Parameters"
+                onClose={() => setParamsOpen(false)}
+                storageKey="analysisParamsPanelWidth"
+            >
+                {analysisId ? (
+                    <ParamsEdit
+                        target={{ kind: "analysis", analysisId: String(analysisId) }}
+                        onClose={() => setParamsOpen(false)}
+                    />
+                ) : null}
+            </ParamsPanelDock>
+        }
+    >
+        <PanelLayout
+            className="analysis-report-page page-flat"
+            title={title ?? "Analysis Report"}
+            extra={
+                <Tooltip title={paramsOpen ? "Hide parameters panel" : "Show parameters panel"}>
+                    <Button
+                        size="small"
+                        icon={<ControlOutlined />}
+                        type={paramsOpen ? "primary" : "default"}
+                        disabled={!analysisId}
+                        onClick={() => setParamsOpen((prev) => !prev)}
+                    >
+                        Parameters
+                    </Button>
+                </Tooltip>
+            }
+        >
+            <div style={{ marginTop: "0.5rem", marginBottom: "0.5rem" }}>
                 <ViewResolver
                     analysis_id={analysisId}
                     relation_id={component?.relation_id}
                     operatePipeline={operatePipeline}
-                    project={project}
                     component={component}
                     view={panelView}
                 />
-           
-            </Col>
-            <Col lg={8} sm={8} xs={24}>
-                <Card
-
-                    size="small"
-                    extra={<>
-                        <Segmented size="small" value={rightPanel}
-                            onChange={(val: any) => setRightPanel(val)}
-                            options={[
-                                {
-                                    label: "Parameters",
-                                    value: "editParamsPanel"
-                                },
-                           
-                                {
-                                    label: "Description",
-                                    value: "description"
-                                }
-                            ]} />
-                    </>}
-                >
-                    <ViewResolver
-                        analysisId={analysisId}
-                        view={rightPanel}
-                    />
-                </Card>
-
-            </Col>
-        </Row> */}
-      
-    </div>
-
-
+            </div>
+        </PanelLayout>
+    </ParamsPanelLayout>
 }
 
 
 export default AnalysisToolsComp;
+
