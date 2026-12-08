@@ -8,11 +8,13 @@
 //   reads2  = *_R2.fq.gz
 //
 // The backend (`analysisform`) expands the matched dataset files into one row
-// per sample:
+// per sample, deriving `node_name` from the common part of the row's file
+// names (e.g. SP1_R1.fq.gz / SP1_R2.fq.gz -> "SP1"):
 //
-//   reads: [{ reads1: {...}, reads2: {...} }, ...]
+//   reads: [{ node_name: "S1", reads1: {...}, reads2: {...} }, ...]
 //
-// so downstream scripts can iterate `params.reads[i].reads1.path`.
+// so downstream scripts can iterate `params.reads[i].reads1.path` and use
+// `params.reads[i].node_name` as the sample name.
 import { Button, Form, Input, Select, Space, Table, Typography } from "antd";
 import { FC, useEffect, useMemo, useState } from "react";
 import { SearchOutlined } from "@ant-design/icons";
