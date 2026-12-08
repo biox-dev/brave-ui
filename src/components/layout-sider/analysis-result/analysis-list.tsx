@@ -45,16 +45,20 @@ const analysisDisplayName = (analysis: AnalysisItem) =>
 
 /**
  * 分析运行的「打开方式」统一描述：
- * - Agent 会话页：在右侧 MainTabs 用 analysisNodePage 视图打开标签（与会话结果分区的 analysis 映射一致）；
+ * - Agent 会话页：在右侧 MainTabs 用 analysisReportDetail 视图打开标签；
  * - 其它页面：路由跳转到 /analysis-report/:analysisId。
+ *
+ * 两种方式渲染的是同一个页面（AnalysisReport → AnalysisToolsComp），
+ * 区别只在 analysisId 由 `params.analysisId` 传入还是从路由参数取，
+ * 所以标签里看到的内容与「眼睛」按钮跳转的页面完全一致。
  */
 const buildAnalysisTarget = (analysis: AnalysisItem): WorkspaceOpenTarget => ({
-  view: "analysisNodePage",
+  view: "analysisReportDetail",
   title: analysisDisplayName(analysis),
   tabKeyPrefix: ANALYSIS_TAB_KEY_PREFIX,
   resourceId: String(analysis.id),
   // 与路由 /analysis-report/:analysisId 及会话资源保持一致：都用 DB 主键。
-  params: { analysis_id: String(analysis.id) },
+  params: { analysisId: String(analysis.id) },
   routePath: `/analysis-report/${analysis.id}`,
 });
 

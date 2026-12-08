@@ -15,6 +15,9 @@ import type { InferViewRegistryFromLoaders } from "@/core/component-registry/reg
  * 声明对应的标签 key 前缀，列表里用 `useWorkspaceOpener()` + `WorkspaceOpenTarget` 打开。
  */
 const viewLoaders = {
+    // 分析报告（/analysis-report/:analysisId）：props { analysisId }
+    // 左侧分析运行列表的行点击 / 「眼睛」按钮共用这一个页面，保证标签与路由一致。
+    analysisReportDetail: () => import("@/pages/page-route/analsyis-report"),
     // 脚本详情（/c/scripts/:script_id/:view?）：props { component_type: "script", script_id }
     scriptPanelDetail: () => import("@/pages/page-route/script-panel"),
     // 工作流详情（/c/tools/:workflow_id）：props { workflow_id }
