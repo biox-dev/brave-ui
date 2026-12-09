@@ -291,7 +291,6 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                 // relative to base_dir/data/<project_id>
                 source: "data",
                 role: result.role,
-                is_prefix: result.is_prefix,
                 file_name: result.file_name || undefined,
                 is_copy: result.is_copy,
             })

@@ -130,7 +130,6 @@ export interface AddFileToDatasetRequest {
 	role?: string;
 	file_name?: string;
 	is_copy?: boolean;
-	is_prefix?: boolean;
 	analysis_node_id?: string;
 	// "data" resolves the path under base_dir/data/<project_id>, "analysis" expects an absolute path
 	source?: string;
