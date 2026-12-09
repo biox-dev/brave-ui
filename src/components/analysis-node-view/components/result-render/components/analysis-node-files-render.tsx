@@ -2,6 +2,7 @@ import { Button, Typography, Collapse, Flex, Card, Space, Skeleton } from "antd"
 import { FC, useCallback, useEffect, useState } from "react";
 import { RedoOutlined, TableOutlined } from "@ant-design/icons";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
+import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 import { invoke } from "@/core/ui-system/invokeV2";
 import { addFileToDatasetApi, listFileByAnalysisNodeApi } from "@/api/data";
 import { openFileByPath } from "@/utils/file-open";
@@ -117,7 +118,11 @@ export const AnalysisNodeFilesRender: FC<{
                                                 >
                                                     Open Sheet
                                                 </Button>
-                                              
+
+                                                {/* 把该文件作为 @file:<id> 引用插进 Agent 输入框（Agent 侧用 get_file 解析路径）。
+                                                    file 引用用的是文件行 id（agent-sender 选文件时同此），不是路径。 */}
+                                                <AskAgentButton kind="file" id={item?.id} label={fileName} />
+
                                                 <Button
                                                     size="small"
                                                     color="cyan"
