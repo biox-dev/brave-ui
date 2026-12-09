@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Flex, Form, Input, Select } from "antd";
+import { Button, Flex, Form, Input, Select, Switch } from "antd";
 import { listFileRolesApi, updateFileApi } from "@/api/data";
 import type { DatasetFileItem, RoleOption } from "@/api/data";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
@@ -41,6 +41,8 @@ const EditFilePage = ({ file, onOk, onCancel, close }: EditFilePageProps) => {
       form.setFieldsValue({
         path: file.path,
         file_name: file.file_name,
+        prefix: file.prefix ?? "",
+        is_dir: Boolean(file.is_dir),
         description: file.description,
         format: file.format,
         storage: file.storage,
@@ -97,6 +99,21 @@ const EditFilePage = ({ file, onOk, onCancel, close }: EditFilePageProps) => {
       </Form.Item>
       <Form.Item name="file_name" label="File Name" rules={[{ required: true, message: "Please input file name" }]}>
         <Input placeholder="Enter file name" />
+      </Form.Item>
+      <Form.Item
+        name="is_dir"
+        label="Is Directory"
+        valuePropName="checked"
+        tooltip="Mark this row as a directory of the dataset tree. Directories are not copied and carry no size."
+      >
+        <Switch />
+      </Form.Item>
+      <Form.Item
+        name="prefix"
+        label="Prefix"
+        tooltip="Genome index prefix (go_file.prefix), e.g. GRCh38. Leave empty when the file has no index prefix."
+      >
+        <Input placeholder="e.g. GRCh38" allowClear />
       </Form.Item>
       <Form.Item name="format" label="Format">
         <Input placeholder="Enter format" />

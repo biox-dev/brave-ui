@@ -844,13 +844,15 @@ const DatasetFilesPanel = ({
     }
   };
 
+  // 目录的级联删除由后端在同一个 /data/file/delete 接口里完成（判断 is_dir 后
+  // 递归删除其下所有 go_file 行；只删数据库记录，不动磁盘上的真实文件）。
   const handleDelete = async (file: DatasetFileItem) => {
     try {
       await deleteFileApi({ id: file.id });
-      message.success("File deleted successfully");
+      message.success(file.is_dir ? "Folder deleted successfully" : "File deleted successfully");
       refresh();
     } catch {
-      message.error("Failed to delete file");
+      message.error(file.is_dir ? "Failed to delete folder" : "Failed to delete file");
     }
   };
 
@@ -935,36 +937,38 @@ const DatasetFilesPanel = ({
           title={fileLabel(record)}
           meta={
             record.is_dir
-              ? "directory"
+              ? ["directory", record.role].filter(Boolean).join(" · ")
               : [record.format, record.role, formatBytes(record.size)].filter(Boolean).join(" · ") || undefined
           }
           actions={
-            record.is_dir ? undefined : (
-              <>
-                {/* 把数据集文件作为 @file:<id> 引用插进 Agent 输入框（Agent 侧用 get_file 解析路径）。
-                    file 引用用的是关联行 id（agent-sender 选文件时同此），不是 file_id。 */}
-                <AskAgentButton kind="file" id={record.id} label={fileLabel(record)} />
-                {/* 详情内容（表格查看）由行点击在右侧标签/路由页打开，列表保留查看 + 编辑 + 删除。 */}
-                <Tooltip title="Open Sheet">
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<EyeOutlined />}
-                    onClick={() => handleOpenSheetRoute(record)}
-                  />
-                </Tooltip>
-                <Tooltip title="Edit">
-                  <Button type="text" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
-                </Tooltip>
-                <Popconfirm
-                  title="Delete this file?"
-                  description="This will remove the file and its dataset associations."
-                  onConfirm={() => handleDelete(record)}
-                >
-                  <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
-              </>
-            )
+            <>
+              {/* 把数据集条目作为 @file:<id> 引用插进 Agent 输入框（Agent 侧用 get_file 解析路径）。
+                  file 引用用的是关联行 id（agent-sender 选文件时同此），不是 file_id；目录行同理。 */}
+              <AskAgentButton kind="file" id={record.id} label={fileLabel(record)} />
+              {/* 详情内容（表格 / 目录树）由行点击在右侧标签/路由页打开，列表保留查看 + 编辑 + 删除。 */}
+              <Tooltip title="Open Sheet">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EyeOutlined />}
+                  onClick={() => handleOpenSheetRoute(record)}
+                />
+              </Tooltip>
+              <Tooltip title="Edit">
+                <Button type="text" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} />
+              </Tooltip>
+              <Popconfirm
+                title={record.is_dir ? "Delete this folder?" : "Delete this file?"}
+                description={
+                  record.is_dir
+                    ? "This will also delete every file and subfolder inside it."
+                    : "This will remove the file and its dataset associations."
+                }
+                onConfirm={() => handleDelete(record)}
+              >
+                <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+              </Popconfirm>
+            </>
           }
         />
       ),
@@ -1134,6 +1138,7 @@ const DatasetFilesPanel = ({
         total={total}
         labels={{ loading: "Loading more…", noMore: "No more files", totalPrefix: "total " }}
       />
+      
 
       <Modal
         open={createDirOpen}

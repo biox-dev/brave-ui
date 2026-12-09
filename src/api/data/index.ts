@@ -44,6 +44,8 @@ export interface DatasetFileItem {
 	file_id: string;
 	file_name: string;
 	path: string;
+	// prefix is the genome index prefix (go_file.prefix); empty means unset.
+	prefix?: string;
 	format: string;
 	size: number;
 	analysis_node_id: string;
@@ -70,6 +72,8 @@ export interface AnalysisNodeFileItem {
 	file_id: string;
 	file_name: string;
 	path: string;
+	// prefix is the genome index prefix (go_file.prefix); empty means unset.
+	prefix?: string;
 	format: string;
 	// file_key is the file's key inside its dataset, e.g. FASTQ_R1 or BAM.
 	file_key: string;
@@ -150,6 +154,10 @@ export interface UpdateFileRequest {
 	// is what the workflow form's analysis_result map is keyed by. The valid
 	// values come from listFileRolesApi so the options live on the backend only.
 	role?: string;
+	// prefix is the genome index prefix; an empty string clears it.
+	prefix?: string;
+	// is_dir toggles whether the row is a directory of the dataset tree.
+	is_dir?: boolean;
 }
 
 export interface DeleteFileRequest {

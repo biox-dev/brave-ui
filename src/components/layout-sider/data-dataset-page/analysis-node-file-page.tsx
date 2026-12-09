@@ -128,6 +128,7 @@ const toPickedFile = (item: AnalysisNodeFileItem): DatasetFileItem => ({
   file_id: item.file_id,
   file_name: item.file_name,
   path: item.path,
+  prefix: item.prefix,
   format: item.format,
   size: item.size,
   analysis_node_id: item.analysis_node_id,
