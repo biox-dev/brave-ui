@@ -308,6 +308,13 @@ export const FileSelect: FC<any> = ({
         <Space.Compact style={{ width: "100%" }}>
           <Form.Item name={[name, "file"]} rules={rules} noStyle>
             <Select
+              showSearch
+              optionFilterProp="label"
+              filterOption={(input: string, option: any) =>
+                String(option?.label ?? "")
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
               options={collectFiles}
               mode={multiple ? "multiple" : undefined}
               allowClear
