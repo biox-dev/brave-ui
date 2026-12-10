@@ -1,15 +1,15 @@
 import { Button, Card, Flex, Modal, Popconfirm, Skeleton, Space, Tag, Tooltip, Typography } from "antd";
 import axios from "axios";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
-import { CloseOutlined, ControlOutlined, EditOutlined, ExportOutlined, RedoOutlined, RobotOutlined } from "@ant-design/icons";
+import { CloseOutlined, ControlOutlined, EditOutlined, ExportOutlined, RedoOutlined } from "@ant-design/icons";
 import AnalysisNodeTerminal from "@/components/container-manager/analysis-node-terminal";
 import AISummaryPanel from "@/components/ai-summary/ai-summary-panel";
+import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 import ViewResolver from "@/core/ui-renderer/ViewResolver";
 import type { ViewRenderProps } from "@/core/component-registry/registry-types";
 import { invoke } from "@/core/ui-system/invokeV2";
 import { runAnalysisNodeApi, stopAnalysisNodeApi } from "@/api/analysisv1";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
-import { useInsertAgentRef } from "@/hooks/useInsertAgentRef";
 import { useRouteView } from "@/hooks/useRouteView";
 import type { AnalysisNodeReportView } from "@/routes/route-view";
 import { http } from "@/api/client/http";
@@ -101,10 +101,9 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     // 不再依赖全局 rightPanelCollapsed / sideView。
     const [paramsOpen, setParamsOpen] = useState(false)
 
-    // 把当前分析节点作为 @analysis_node:<id> 引用 chip 插进 Agent 输入框（面板未打开时自动切过去）。
-    // Agent 侧用 get_analysis_node 调研：节点名称 / 类型 / 工作目录 / params.json / 脚本参数。
-    const insertAgentRef = useInsertAgentRef();
     // 优先用详情接口返回的节点 id，详情未加载完时回退到路由传入的 id。
+    // AskAgentButton 会把它作为 @analysis_node:<id> 引用插进 Agent 输入框（面板未打开时自动切过去），
+    // Agent 侧用 get_analysis_node 调研：节点名称 / 类型 / 工作目录 / params.json / 脚本参数。
     const agentRefNodeId = String(selectedSampleDetail?.node?.id ?? analysis_node_id ?? "").trim();
 
     // const loadSampleDetail = useCallback(async (targetAnalysisNodeId?: string, force = false) => {
@@ -308,21 +307,16 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                     : "Analysis node is not loaded yet"
                             }
                         >
-                            <Button
-                                size="small"
-                                icon={<RobotOutlined />}
-                                disabled={!agentRefNodeId}
-                                onClick={() => {
-                                    const ok = insertAgentRef("analysis_node", agentRefNodeId, {
-                                        label:
-                                            selectedSampleDetail?.node?.name ||
-                                            `AnalysisNode-${agentRefNodeId}`,
-                                    });
-                                    if (ok) message.success("Reference added to Agent input");
-                                }}
-                            >
-                                Ask Agent
-                            </Button>
+                            <span>
+                                <AskAgentButton
+                                    kind="analysis_node"
+                                    id={agentRefNodeId}
+                                    label={
+                                        selectedSampleDetail?.node?.name ||
+                                        `AnalysisNode-${agentRefNodeId}`
+                                    }
+                                />
+                            </span>
                         </Tooltip>
 
                         {/* 参数面板开关：组件自己声明编辑目标（当前分析节点），面板在右侧停靠。 */}

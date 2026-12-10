@@ -12,6 +12,7 @@ import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/utils/time";
 import { http } from "@/api/client/http";
+import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 
 const { Text } = Typography;
 
@@ -146,9 +147,15 @@ const AnalysisNodePage = ({
 			title: "action",
 			key: "action",
 			fixed: "right",
-			width: 160,
+			width: 200,
 			render: (_: unknown, record) => (
 				<Space size="small">
+					{/* 把节点作为 @analysis_node:<id> 引用插进 Agent 输入框（Agent 侧用 get_analysis_node 解析）。 */}
+					<AskAgentButton
+						kind="analysis_node"
+						id={record.id}
+						label={record.name || record.analysis_node_id || `Node-${record.id}`}
+					/>
 					<Button type="link" size="small" onClick={() => {
 						setAnalysisNodeId(record.id)
 					}}>View</Button>
