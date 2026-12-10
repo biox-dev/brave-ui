@@ -171,9 +171,18 @@ export function useLazyList<TItem, TQuery extends object = Record<string, unknow
 	}, [appliedKeyword, scopeKey, reloadKey, enabled, fetchPage]);
 
 	// 底部哨兵：进入视口即追加下一页。
+	//
+	// ⚠️ IntersectionObserver 只在「交叉状态发生变化」时回调：第一页条数不足以
+	// 撑满容器时（典型场景是 invoke 打开的右侧抽屉，高度比列表高），哨兵从一开始
+	// 就可见，回调过一次之后状态不再变化，永远不会再触发 —— 列表就停在第一页。
+	// 因此这里把哨兵节点存下来，在数据 / hasMore 变化后重新 observe：
+	// observe() 会立刻按当前可见性回调一次，哨兵仍可见就继续补下一页，
+	// 直到列表撑满容器（哨兵被推出视口）或没有更多数据为止。
 	const observerRef = useRef<IntersectionObserver | null>(null);
+	const sentinelNodeRef = useRef<HTMLElement | null>(null);
 	const sentinelRef = useCallback(
 		(node: HTMLElement | null) => {
+			sentinelNodeRef.current = node;
 			observerRef.current?.disconnect();
 			observerRef.current = null;
 			if (!node || typeof IntersectionObserver === "undefined") {
@@ -191,6 +200,15 @@ export function useLazyList<TItem, TQuery extends object = Record<string, unknow
 		},
 		[loadMore]
 	);
+
+	// 首屏 / 追加数据后重新观察哨兵（原因见 sentinelRef 注释）。
+	// sentinelRef 自身变化（loadMore 更新）时也会重新观察。
+	useEffect(() => {
+		if (!sentinelNodeRef.current) {
+			return;
+		}
+		sentinelRef(sentinelNodeRef.current);
+	}, [sentinelRef, items.length, total, hasMore]);
 
 	useEffect(() => () => observerRef.current?.disconnect(), []);
 
