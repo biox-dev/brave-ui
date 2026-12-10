@@ -236,8 +236,9 @@ const MessageRow = memo(function MessageRow({
       {m.role === "assistant" && (
         <Flex vertical align="center" style={{ flexShrink: 0, width: 64, marginTop: 4 }}>
           <RobotOutlined style={{ color: "#1677ff" }} />
-          {/* Profile 名称：后端按消息的 Profile ID 回填，展示在助手头像下方。 */}
-          {m.profileName && (
+          {/* Profile 名称：后端按消息的 Profile ID 回填，展示在助手头像下方。
+              思考块属于过程信息且常常连续出现，重复展示 Profile 名只会让时间线变吵。 */}
+          {m.profileName && m.kind !== "reasoning" && (
             <Text
               type="secondary"
               style={{ fontSize: 11, lineHeight: 1.2, marginTop: 2, textAlign: "center" }}

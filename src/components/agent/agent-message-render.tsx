@@ -1,6 +1,6 @@
-import { CSSProperties, FC, Fragment, ReactNode, useEffect } from "react";
+import { CSSProperties, FC, Fragment, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Tag, Typography } from "antd";
-import { LoadingOutlined, RightOutlined } from "@ant-design/icons";
+import { BulbOutlined, LoadingOutlined, RightOutlined } from "@ant-design/icons";
 import XMarkdown from "@ant-design/x-markdown";
 import {
   openAgentWorkspaceTab,
@@ -305,6 +305,156 @@ function ToolResultRow({ name }: { name: string }) {
   );
 }
 
+/** 把秒数格式化成紧凑的时长文案（45s / 1m 05s）。 */
+const formatDuration = (seconds: number): string => {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}m ${rest.toString().padStart(2, "0")}s`;
+};
+
+/**
+ * 思考计时：流式期间每 500ms 刷新一次，结束后保留最后读数。
+ *
+ * 历史消息（streaming=false）始终为 0：后端不存推理耗时，这里不臆造时长。
+ */
+function useThinkingSeconds(streaming: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!streaming) return;
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      setSeconds(Math.max(1, Math.round((Date.now() - start) / 1000)));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [streaming]);
+  return seconds;
+}
+
+/** 思考正文的最大可见高度：超出后在卡片内部滚动，避免历史轮次把正文挤出屏幕。 */
+const THINKING_BODY_MAX_HEIGHT = 360;
+
+/**
+ * 思考（reasoning）折叠卡片。
+ *
+ * 为什么不再像正文一样整段铺开：
+ *   - 一轮任务里思考可能有多段、且很长，全部展开会把真正的回答挤出视口；
+ *   - 思考属于「过程信息」，默认收起只留一行摘要更符合阅读顺序（看结论 → 需要时再看过程）。
+ *
+ * 交互规则：
+ *   - **流式中自动展开**：能实时看到模型在想什么，结束后自动收起；
+ *   - **用户手动点过就尊重手动状态**：不因为结束而突然收起正在阅读的内容；
+ *   - **收起时不渲染正文**：思考文本可能很长，收起状态下不布局不解析，滚动更轻。
+ */
+const ReasoningBlock: FC<{ content: string; streaming?: boolean }> = ({ content, streaming }) => {
+  // null = 跟随流式状态；布尔值 = 用户手动指定的展开状态。
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? !!streaming;
+  const seconds = useThinkingSeconds(!!streaming);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // 是否贴着底部：只有用户本来就在底部时才跟随新增内容，回看上文时不打断。
+  const stickRef = useRef(true);
+  useEffect(() => {
+    if (!streaming || !open) return;
+    const el = bodyRef.current;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+  }, [content, open, streaming]);
+
+  // 收起时的一行预览：压平换行后由 CSS 截断，给用户「想了些什么」的线索。
+  const preview = useMemo(() => content.replace(/\s+/g, " ").trim(), [content]);
+  const summary = streaming
+    ? seconds > 0
+      ? `Thinking · ${formatDuration(seconds)}`
+      : "Thinking"
+    : seconds > 0
+      ? `Thought for ${formatDuration(seconds)}`
+      : `${content.length} chars`;
+
+  return (
+    <div
+      style={{
+        width: "78%",
+        minWidth: 0,
+        boxSizing: "border-box",
+        padding: "6px 10px",
+        background: "#fafafa",
+        border: "1px solid #f0f0f0",
+        borderRadius: 8,
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setUserOpen(!open)}
+        aria-expanded={open}
+        title={open ? "Collapse thinking" : "Expand thinking"}
+        style={{ ...PANEL_HEADER_STYLE, padding: 0, cursor: "pointer" }}
+      >
+        {streaming ? (
+          <LoadingOutlined spin style={{ fontSize: 12, color: "#1677ff" }} />
+        ) : (
+          <BulbOutlined style={{ fontSize: 12, color: "#8c8c8c" }} />
+        )}
+        <Text style={{ fontSize: 12, color: "rgba(0,0,0,0.65)" }}>Thinking</Text>
+        <Text
+          type="secondary"
+          ellipsis
+          style={{ flex: 1, minWidth: 0, fontSize: 11, textAlign: "right" }}
+        >
+          {summary}
+        </Text>
+        <RightOutlined
+          style={{
+            fontSize: 10,
+            color: "#bfbfbf",
+            transition: "transform 0.2s ease",
+            transform: open ? "rotate(90deg)" : "none",
+          }}
+        />
+      </button>
+      {open ? (
+        <div
+          ref={bodyRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          }}
+          style={{
+            marginTop: 6,
+            paddingLeft: 10,
+            borderLeft: "2px solid #f0f0f0",
+            color: "rgba(0,0,0,0.65)",
+            fontSize: 12.5,
+            lineHeight: 1.65,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            maxHeight: THINKING_BODY_MAX_HEIGHT,
+            overflowY: "auto",
+          }}
+        >
+          {content || "…"}
+        </div>
+      ) : (
+        preview && (
+          <div
+            style={{
+              marginTop: 2,
+              paddingLeft: 18,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 11,
+              color: "rgba(0,0,0,0.45)",
+            }}
+          >
+            {preview}
+          </div>
+        )
+      )}
+    </div>
+  );
+};
+
 /**
  * 流式文本（助手正文 / 推理）。
  *
@@ -320,8 +470,6 @@ export const StreamedText: FC<{
   error?: boolean;
   streaming?: boolean;
 }> = ({ kind, content, error, streaming }) => {
-  const reasoning = kind === "reasoning";
-
   if (error) {
     return (
       <Bubble tone="error">
@@ -330,27 +478,16 @@ export const StreamedText: FC<{
     );
   }
 
+  // 思考过程走折叠卡片：历史默认收起只留摘要，流式中自动展开跟随最新内容。
+  if (kind === "reasoning") {
+    return <ReasoningBlock content={content} streaming={!!streaming} />;
+  }
+
   return (
-    <Bubble tone={reasoning ? "reasoning" : "default"} style={{ flex: 1, minWidth: 0, maxWidth: "78%" }}>
-      {reasoning && (
-        <div style={{ marginBottom: 4 }}>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Reasoning
-          </Text>
-          {streaming && (
-            <Tag color="processing" style={{ marginLeft: 6, lineHeight: "16px", fontSize: 11 }}>
-              streaming
-            </Tag>
-          )}
-        </div>
-      )}
+    <Bubble style={{ flex: 1, minWidth: 0, maxWidth: "78%" }}>
       <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-        {reasoning ? (
-          <Text style={{ fontSize: 13 }}>{content}</Text>
-        ) : (
-          // agent-markdown：为表格等块级元素提供统一的样式作用域（见 agent-markdown.css）。
-          <XMarkdown className="agent-markdown">{content}</XMarkdown>
-        )}
+        {/* agent-markdown：为表格等块级元素提供统一的样式作用域（见 agent-markdown.css）。 */}
+        <XMarkdown className="agent-markdown">{content}</XMarkdown>
         {streaming && (
           <Text type="secondary" style={{ fontSize: 11, marginLeft: 4 }}>
             ...
