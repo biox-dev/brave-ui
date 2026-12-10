@@ -65,6 +65,9 @@ const AnalysisNodePage = ({
 	close,
 }: AnalysisNodePageProps) => {
 	const [selectedId, setSelectedID] = useState<string>();
+	// 跨页多选：运行目标保存在组件状态里，翻页后仍然保留（data 只包含当前页数据）。
+	const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
+	const [runningSelected, setRunningSelected] = useState(false);
 	const selectable = Boolean(onOk || onCancel);
 	const { setAnalysisNodeId, analysisNodeId } = useStoreRender()
 	const message = useGlobalMessage()
@@ -191,32 +194,50 @@ const AnalysisNodePage = ({
 		try {
 			await deleteAnalysisNodeApi(id);
 			message.success("Analysis node deleted successfully");
+			setSelectedRunIds((prev) => prev.filter((item) => item !== id));
 			refetch();
 		} catch {
 			message.error("Failed to delete analysis node");
 		}
 	};
 
-	const [runningAll, setRunningAll] = useState(false);
-
-	const activeNodeCount = useMemo(() => {
-		return data.filter((n) => n.status === "running" || n.status === "submitted").length;
-	}, [data]);
-
-	const handleRunAllNodes = async () => {
+	const handleRunSelectedNodes = async () => {
 		if (!script_id) {
 			message.warning("No script_id available");
 			return;
 		}
-		setRunningAll(true);
+		if (selectedRunIds.length === 0) {
+			message.warning("Please select at least one analysis node to run");
+			return;
+		}
+		setRunningSelected(true);
 		try {
-			await http.post(`/script/${script_id}/run-analysis-nodes`);
-			message.success("Batch run started successfully");
+			const response = await http.post<{
+				total?: number;
+				submitted?: number;
+				submitted_ids?: number[];
+				errors?: string[];
+			}>(`/script/${script_id}/run-analysis-nodes`, {
+				// 跨页多选的结果一次性提交，后端只运行这些节点
+				analysis_node_ids: selectedRunIds,
+			});
+			const submitted = response.data?.submitted ?? 0;
+			const runErrors = response.data?.errors ?? [];
+			if (submitted > 0) {
+				message.success(`Submitted ${submitted} analysis node(s)`);
+				setSelectedRunIds([]);
+			}
+			if (runErrors.length > 0) {
+				const preview = runErrors.slice(0, 3).join("; ");
+				message.warning(
+					`${runErrors.length} node(s) were not submitted: ${preview}${runErrors.length > 3 ? "; ..." : ""}`
+				);
+			}
 			refetch();
 		} catch {
-			message.error("Failed to start batch run");
+			message.error("Failed to run selected analysis nodes");
 		} finally {
-			setRunningAll(false);
+			setRunningSelected(false);
 		}
 	};
 
@@ -306,15 +327,23 @@ const AnalysisNodePage = ({
 				extra={
 					<Space>
 						<Text type="secondary">Total: {total}</Text>
+						{selectedRunIds.length > 0 ? (
+							<Text type="secondary">Selected: {selectedRunIds.length}</Text>
+						) : null}
+						{selectedRunIds.length > 0 ? (
+							<Button type="link" size="small" onClick={() => setSelectedRunIds([])}>
+								Clear
+							</Button>
+						) : null}
 
 						<Button
 							icon={<PlayCircleOutlined />}
-							onClick={handleRunAllNodes}
-							loading={runningAll}
-							disabled={!script_id || runningAll}
-							title={activeNodeCount > 0 ? `${activeNodeCount} node(s) already running` : undefined}
+							onClick={handleRunSelectedNodes}
+							loading={runningSelected}
+							disabled={!script_id || runningSelected || selectedRunIds.length === 0}
+							title={selectedRunIds.length === 0 ? "Select at least one analysis node to run" : undefined}
 						>
-							Run All{activeNodeCount > 0 ? ` (${activeNodeCount} running)` : ""}
+							Run Selected{selectedRunIds.length > 0 ? ` (${selectedRunIds.length})` : ""}
 						</Button>
 						<Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
 							Refresh
@@ -333,7 +362,7 @@ const AnalysisNodePage = ({
 					dataSource={data}
 					loading={isLoading || isFetching}
 					size="small"
-					scroll={{ x: 1500 }}
+					scroll={{ x: 1560 }}
 					locale={{ emptyText: error ? "Failed to load analysis nodes" : "No analysis nodes" }}
 					rowClassName={(record) =>
 						record.id === analysisNodeId ? "analysis-node-row-selected" : ""
@@ -347,7 +376,14 @@ const AnalysisNodePage = ({
 									setSelectedID(String(selectedRowKeys[0] || ""));
 								},
 							}
-							: undefined
+							: {
+								// 多选运行：受控 + preserveSelectedRowKeys，翻页后选择不丢失
+								selectedRowKeys: selectedRunIds,
+								preserveSelectedRowKeys: true,
+								onChange: (selectedRowKeys) => {
+									setSelectedRunIds(selectedRowKeys.map(String));
+								},
+							}
 					}
 					onRow={
 						selectable
