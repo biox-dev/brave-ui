@@ -84,23 +84,36 @@ const WorkflowVisComponent: FC<Prop> = ({
     }, [readOnly, workflow_id, instance, register, unregister]);
 
     const save = async () => {
-        // 工作流输入节点/边是后端在可视化时按 inputs.columns 生成的派生视图，
-        // 只用于展示，不写回 dag_definition。
+        // 真实输入节点是 node_type=input 的普通 DAG 节点，必须随结构一起保存；
+        // 只有后端旧的派生虚拟节点（virtual=true）才需要过滤。
         const virtualNodeIds = new Set(
-            nodes.filter((node: any) => node.virtual || node.is_workflow_input).map((node: any) => node.id),
+            nodes.filter((node: any) => node.virtual === true).map((node: any) => node.id),
         );
 
         const nodesParams = nodes
             .filter((node: any) => !virtualNodeIds.has(node.id))
-            .map((node: any) => ({
-                node_id: node.node_id,
-                script_id: node.script_id,
-                scatter: node?.scatter,
-                position: node.position,
-            }));
+            .map((node: any) => {
+                const nodeType = node.node_type || (node.component_type === "input" ? "input" : "script");
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const payload: any = {
+                    node_id: node.node_id,
+                    node_type: nodeType,
+                    position: node.position,
+                };
+                if (node.name) payload.name = node.name;
+                if (nodeType === "input") {
+                    // 输入节点保留表单声明与端口，避免保存后 input / outputs 丢失。
+                    if (node.input) payload.input = node.input;
+                    if (node.outputs) payload.outputs = node.outputs;
+                } else {
+                    payload.script_id = node.script_id;
+                    if (node.scatter) payload.scatter = node.scatter;
+                }
+                return payload;
+            });
 
         // edges 只保留 DAG 语义字段，不持久化 id（可由四元组派生），
-        // 同时剔除虚拟输入边以及任何引用虚拟节点的边。
+        // 同时剔除虚拟边以及任何引用虚拟节点的边。
         const edgesParams = edges
             .filter((edge: any) => !edge.virtual
                 && !virtualNodeIds.has(edge.source)

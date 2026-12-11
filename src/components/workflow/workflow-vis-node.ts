@@ -88,10 +88,16 @@ export const formatWorkflowVisNode = (node: any, index: number) => {
 
     return {
         id: node.node_id,
-        script_id: node.script_id,
         node_id: node.node_id,
+        // node_type=input 是 DAG 里真实的输入节点（不是虚拟节点）：
+        // 保存时必须原样带回 name / input / outputs，否则会被保存逻辑丢弃。
+        node_type: node.node_type || (node.component_type === 'input' ? 'input' : 'script'),
+        name: node.name,
+        input: node.input,
+        outputs: node.outputs,
+        script_id: node.script_id,
         type: 'custom',
-        // virtual / is_workflow_input 是后端注入的展示节点标记，保存时需过滤。
+        // virtual 是后端注入的旧派生展示节点标记，保存时需过滤。
         virtual: node?.virtual,
         is_workflow_input: node?.is_workflow_input,
         position: position,
