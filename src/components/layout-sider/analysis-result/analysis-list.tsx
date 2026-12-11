@@ -257,10 +257,11 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
         render: (name: string, record) => {
           const title = analysisDisplayName(record);
           const meta = [
-        
+            record.job_status,
             record.updated_at
               ? formatRelativeTime(record.updated_at, locale)
               : undefined,
+              record.scheduler_mode,
           ]
             .filter(Boolean)
             .join(" · ");
@@ -307,35 +308,35 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
         key: "actions",
         width: 120,
         align: "right",
-      render: (_, record) => (
-        <span
-          className="project-report-item-actions"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* 把分析运行作为 @analysis:<id> 引用插进 Agent 输入框（Agent 侧用 get_analysis_workflow 解析）。 */}
-          <AskAgentButton
-            kind="analysis"
-            id={record.id}
-            label={analysisDisplayName(record)}
-          />
-          <Tooltip title="Report">
-            <Button
-              type="text"
-              size="small"
-              icon={<EyeOutlined />}
-              onClick={() => openAnalysisRoute(record)}
-            />
-          </Tooltip>
-          <Popconfirm
-            title="Delete selected analysis?"
-            onConfirm={() => handleDelete(record)}
+        render: (_, record) => (
+          <span
+            className="project-report-item-actions"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </span>
-      ),
-    },
-  ],
+            {/* 把分析运行作为 @analysis:<id> 引用插进 Agent 输入框（Agent 侧用 get_analysis_workflow 解析）。 */}
+            <AskAgentButton
+              kind="analysis"
+              id={record.id}
+              label={analysisDisplayName(record)}
+            />
+            <Tooltip title="Report">
+              <Button
+                type="text"
+                size="small"
+                icon={<EyeOutlined />}
+                onClick={() => openAnalysisRoute(record)}
+              />
+            </Tooltip>
+            <Popconfirm
+              title="Delete selected analysis?"
+              onConfirm={() => handleDelete(record)}
+            >
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </span>
+        ),
+      },
+    ],
     [locale, openAnalysisRoute]
   );
 
@@ -400,14 +401,14 @@ const AnalysisList: FC<AnalysisListProps> = ({ title, onOk, onCancel, close, mul
           rowSelection={
             selectable
               ? {
-                  type: multiple ? "checkbox" : "radio",
-                  selectedRowKeys: pickedItems.map((item) => item.id),
-                  onChange: (keys, rows) =>
-                    handleSelectRows(
-                      keys.map(String),
-                      rows as AnalysisItem[]
-                    ),
-                }
+                type: multiple ? "checkbox" : "radio",
+                selectedRowKeys: pickedItems.map((item) => item.id),
+                onChange: (keys, rows) =>
+                  handleSelectRows(
+                    keys.map(String),
+                    rows as AnalysisItem[]
+                  ),
+              }
               : undefined
           }
           onRow={(record) => ({

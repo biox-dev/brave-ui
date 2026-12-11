@@ -9,6 +9,7 @@ import {
   updateAgentWorkspaceTab,
   useAgentWorkspaceStore,
 } from "@/layout/agent-workspace-store";
+import { toolCallPreview } from "./tool-views";
 import "./agent-markdown.css";
 
 const { Text } = Typography;
@@ -234,6 +235,9 @@ export function ToolCallRow({
   const { name, callId, purpose, hasResult, isError } = view;
   const accent = !hasResult ? "#1677ff" : isError ? "#ff4d4f" : "#8c8c8c";
   const canOpen = !!conversationId;
+  // 没有 purpose 时用工具自己提供的单行预览（如 terminal_exec 的命令首行），
+  // 让调用行本身就能看出「执行了什么」，同时仍保持一行高度。
+  const preview = purpose ? undefined : toolCallPreview(name, view.arguments);
 
   // 「先点击、后出结果」：标签打开时还是 Executing...，结果到达后调用行会重渲染，
   // 这里把最新结果回填到已打开的标签，避免用户停留在过期的 Executing... 状态。
@@ -275,11 +279,24 @@ export function ToolCallRow({
         <Tag color="geekblue" style={{ marginInlineEnd: 0, lineHeight: "18px" }}>
           {name}
         </Tag>
-        {purpose && (
+        {purpose ? (
           <Text type="secondary" style={{ flex: 1, minWidth: 0, fontSize: 12 }} ellipsis>
             {purpose}
           </Text>
-        )}
+        ) : preview ? (
+          <Text
+            type="secondary"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 12,
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            }}
+            ellipsis={{ tooltip: preview }}
+          >
+            {preview}
+          </Text>
+        ) : null}
         {!hasResult ? (
           <Text type="secondary" style={{ fontSize: 11, color: accent }}>
             <LoadingOutlined style={{ marginRight: 4 }} />

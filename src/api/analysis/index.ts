@@ -114,6 +114,7 @@ export interface AnalysisItem {
 	is_report: boolean;
 	cache_type: number;
 	created_at: string;
+	scheduler_mode:string,
 	updated_at: string;
 }
 
