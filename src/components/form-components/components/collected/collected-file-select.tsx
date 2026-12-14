@@ -15,6 +15,20 @@ import { BaseInputNumber } from "../base/base-input-number";
 import { BaseSelect } from "../base/base-select";
 import { BaseTextAreaNum } from "../base/base-textarea-num";
 
+/** filter 字段路径的稳定键（路径可能是数组）。 */
+const filterFieldKey = (name: any) => JSON.stringify(name ?? "");
+
+/** 按路径（字符串或数组）读取表单值。 */
+const getFieldPathValue = (values: any, name: any) => {
+  const path = Array.isArray(name) ? name : [name];
+  let cur = values;
+  for (const segment of path) {
+    if (cur == null) return undefined;
+    cur = cur[segment];
+  }
+  return cur;
+};
+
 /**
  * Renders the `append` sub-fields of a FileSelect row. Only the `Base*` children
  * are supported (see `registry/meta.ts → appendTypes`); each child is given the
@@ -78,28 +92,27 @@ export const FileSelect: FC<any> = ({
   const [columnsLoading, setColumnsLoading] = useState(false);
   const { addColumns } = useStoreForm();
   const message = useGlobalMessage();
-  let name = name_;
-  if (name_ instanceof Array && name_.length > 1) {
-    name = name_[1];
-  } else {
-    name_ = [name_];
-  }
+  // 表单字段路径：普通脚本表单是字符串 name，工作流节点作用域下是
+  // ["nodes", <node_id>, <input_name>] 这样的数组。统一用完整路径 basePath，
+  // 所有子字段（file / sheet / 列 / 分组名 / append）都拼在它后面。
+  const basePath = Array.isArray(name_) ? [...name_] : [name_];
+  // 同一路径的稳定字符串，用作 effect 依赖（basePath 每次渲染都是新数组）。
+  const basePathKey = basePath.join(".");
 
   const form = Form.useFormInstance();
-  const basePath = Array.isArray(name_) ? [...name_] : [name_];
 
-  let filterName: any = [];
-  if (filter) {
-    filterName = filter.map((it: any) => it.name);
-  }
+  // filter[].name 已被 FormJsonComp 按作用域展开成完整路径（可能是数组），
+  // 直接按路径取值，不能只认顶层字段名。
   const customFilterValue = Form.useWatch((values) => {
-    const data = Object.entries(values).filter(([key]) => filterName.includes(key));
-    return Object.fromEntries(data);
+    if (!Array.isArray(filter) || filter.length === 0) return {};
+    return Object.fromEntries(
+      filter.map((f: any) => [filterFieldKey(f.name), getFieldPathValue(values, f.name)])
+    );
   }, form);
 
   const groupField = Form.useWatch(group, form);
   const groupFormValues = Form.useWatch(basePath, form);
-  const selectCollectFileValue = Form.useWatch([...name_, "file"], form);
+  const selectCollectFileValue = Form.useWatch([...basePath, "file"], form);
   const selectSheet = Form.useWatch([...basePath, "sheet"], form);
 
   // 值可能是单个 id（老数据 / 上游绑定）或多选后的 id 数组，统一成数组处理。
@@ -122,8 +135,9 @@ export const FileSelect: FC<any> = ({
     if (!multiple) return;
     if (selectCollectFileValue == null || selectCollectFileValue === "") return;
     if (Array.isArray(selectCollectFileValue)) return;
-    form.setFieldValue([...name_, "file"], [selectCollectFileValue]);
-  }, [multiple, selectCollectFileValue, form, name_]);
+    form.setFieldValue([...basePath, "file"], [selectCollectFileValue]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [multiple, selectCollectFileValue, form, basePathKey]);
 
   useEffect(() => {
     if (data && Array.isArray(data)) {
@@ -225,7 +239,7 @@ export const FileSelect: FC<any> = ({
     if (filter && customFilterValue) {
       columnsData = filter.reduce((result: any, filterHandle: any) => {
         return result.filter((item: any) => {
-          return filterHandle.method(item) === customFilterValue[filterHandle.name];
+          return filterHandle.method(item) === customFilterValue[filterFieldKey(filterHandle.name)];
         });
       }, columnsData);
 
@@ -240,7 +254,7 @@ export const FileSelect: FC<any> = ({
     }
 
     setOptions(columnsData);
-    addColumns(name, columnsData);
+    addColumns(basePath.join("."), columnsData);
   }, [fileColumns, selectSheet, filter, customFilterValue, groupField]);
 
   // `node_name` is derived from the selected group names, so downstream nodes can
@@ -306,7 +320,7 @@ export const FileSelect: FC<any> = ({
     {/* {JSON.stringify(resolver)} */}
       <Form.Item label={`${label} File`}>
         <Space.Compact style={{ width: "100%" }}>
-          <Form.Item name={[name, "file"]} rules={rules} noStyle>
+          <Form.Item name={[...basePath, "file"]} rules={rules} noStyle>
             <Select
               showSearch
               optionFilterProp="label"
@@ -338,7 +352,7 @@ export const FileSelect: FC<any> = ({
         </Space.Compact>
       </Form.Item>
 
-      <Form.Item style={{ display: "none" }} label={`Node Name`} name={[name, `node_name`]}>
+      <Form.Item style={{ display: "none" }} label={`Node Name`} name={[...basePath, `node_name`]}>
         <Input placeholder="Auto generated from group names" />
       </Form.Item>
 
@@ -359,7 +373,7 @@ export const FileSelect: FC<any> = ({
             {!isMultiFile && (
               <Form.Item
                 label={`${item} Columns`}
-                name={[name, item]}
+                name={[...basePath, item]}
                 rules={[
                   {
                     required: columns_rules[index] ? true : false,
@@ -381,14 +395,14 @@ export const FileSelect: FC<any> = ({
             )}
 
             {groups && groups[index] != 0 && (
-              <Form.Item label={`${item} Group Name`} name={[name, `${item}_group`]}>
+              <Form.Item label={`${item} Group Name`} name={[...basePath, `${item}_group`]}>
                 <Input></Input>
               </Form.Item>
             )}
           </div>
         ))}
 
-      <AppendBaseFields append={append} prefix={[name]} />
+      <AppendBaseFields append={append} prefix={basePath} />
     </>
   );
 };

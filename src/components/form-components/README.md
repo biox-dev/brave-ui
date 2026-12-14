@@ -32,6 +32,27 @@ form-components/
 | 组件数据从哪来 | `core/components-render.tsx`（`dataMap` / `dataKey` / `resolver.accept_formats` / `first_data_key`） |
 | 编辑器显示哪些属性 | `registry/meta.ts` 的 `groups` / `dataFields` / `displayFields` / `columnFields` |
 
+## 表单字段作用域（工作流多节点同名参数）
+
+同一个脚本可以在工作流里被多个节点（`node_id`）复用，节点的脚本输入可能同名（例如两个
+prokka 节点都有 `species`）。后端 `GetFormJSONByWorkflowID` 会给脚本节点的表单项加上：
+
+```json
+{ "name": "species", "scope": "node", "owner_id": "prokka_1", "owner_name": "Prokka（节点 1）" }
+```
+
+工作流级输入（输入节点声明）标记为 `scope: "workflow"`，保持顶层字段名。
+
+`core/scope.ts` 在渲染前把这类表单项的 `name` / `depends` / `filter` / `group` 展开成
+antd 表单路径 `["nodes", "<node_id>", "<name>"]`，因此表单值天然是：
+
+```json
+{ "genome_list": { ... }, "nodes": { "prokka_1": { "species": "..." }, "prokka_2": { "species": "..." } } }
+```
+
+后端 `analysisform` / `compiler` 按同一约定读取（`request_param.nodes.<node_id>.<name>`）。
+**普通脚本表单（`/script/:id/form`）不带 scope**，行为不变。
+
 ## 新增一个组件类型
 
 1. `components/<domain>/my-component.tsx` 实现组件（props 由 form-json item 直接注入）。
