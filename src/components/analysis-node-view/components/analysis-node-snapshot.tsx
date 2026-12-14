@@ -1,5 +1,5 @@
 import { Button, Card, Divider, Empty, Progress, Spin, Typography } from "antd";
-import { FC, useEffect, useMemo, useState } from "react";
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingOutlined, RedoOutlined } from "@ant-design/icons";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { http } from "@/api/client/http";
@@ -29,6 +29,9 @@ const STATUS_COLOR: Record<string, string> = {
     failed: "#ff4d4f",
 };
 
+/** 事件驱动刷新的合并窗口：短时间内连续收到多个事件只请求一次。 */
+const EVENT_REFRESH_DEBOUNCE_MS = 300;
+
 
 const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
     const [data, setData] = useState<any>(null);
@@ -36,24 +39,57 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
     const { locale } = useI18n()
     const zh = locale !== "en_US"
 
-    const loadData = async () => {
-        // /analysis-runtime/snapshot
-        setLoading(true);
+    // 用 ref 读取最新 analysis_id，避免事件回调拿到过期闭包。
+    const analysisIdRef = useRef(analysis_id);
+    analysisIdRef.current = analysis_id;
+    // 请求序号：只接受最后一次请求的响应，丢弃乱序返回的旧数据。
+    const reqSeqRef = useRef(0);
+    // 事件刷新去抖计时器。
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    /**
+     * 拉取快照。silent = true 时不切换 loading，因此不会出现 Spin 遮罩
+     * （用于后端事件触发的后台刷新）。
+     */
+    const loadData = useCallback(async (options?: { silent?: boolean }) => {
+        const id = analysisIdRef.current;
+        if (!id) return;
+        const silent = options?.silent === true;
+        const seq = ++reqSeqRef.current;
+        if (!silent) setLoading(true);
         try {
             const resp = await http.post("/analysis-runtime/snapshot", {
-                analysis_id
+                analysis_id: id
             })
+            // 已被更新的请求取代（或已切换 analysis_id），丢弃这次结果。
+            if (seq !== reqSeqRef.current) return;
             setData(resp.data);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    }
-    useEffect(() => {
-        if (analysis_id) {
-            loadData();
+    }, [])
 
+    /** 事件触发的静默刷新：合并窗口内的多次调用只执行一次。 */
+    const scheduleSilentRefresh = useCallback(() => {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(() => {
+            debounceRef.current = null;
+            void loadData({ silent: true });
+        }, EVENT_REFRESH_DEBOUNCE_MS);
+    }, [loadData])
+
+    useEffect(() => {
+        analysisIdRef.current = analysis_id;
+        if (analysis_id) {
+            void loadData();
         }
-    }, [analysis_id])
+        return () => {
+            if (debounceRef.current) {
+                clearTimeout(debounceRef.current);
+                debounceRef.current = null;
+            }
+        };
+    }, [analysis_id, loadData])
 
     const { register, unregister } = useComponentStore();
 
@@ -61,15 +97,15 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
         return {
             analysisDone: (args: any) => {
                 console.log("AnalysisNodeSnapshot analysisDone", args)
-                loadData()
+                scheduleSilentRefresh()
 
             },
             analysisStarted: (args: any) => {
                 console.log("AnalysisNodeSnapshot analysisStarted", args)
-                loadData()
+                scheduleSilentRefresh()
             },
         }
-    }, [analysis_id])
+    }, [scheduleSilentRefresh])
 
     useEffect(() => {
 
@@ -110,7 +146,7 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
         size="small"
         variant="borderless"
         style={{ boxShadow: "none" }}
-        extra={<Button onClick={loadData} icon={<RedoOutlined />} size="small" loading={loading} />}
+        extra={<Button onClick={() => { void loadData(); }} icon={<RedoOutlined />} size="small" loading={loading} />}
     >
         <Spin spinning={loading} tip={zh ? "正在加载快照数据..." : "Loading snapshot data..."}>
             <div className="analysis-snapshot-head">

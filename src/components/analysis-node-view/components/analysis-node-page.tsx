@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, App, Button, Card, Flex, Popconfirm, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined, ReloadOutlined, PlayCircleOutlined } from "@ant-design/icons";
@@ -55,6 +55,9 @@ const statusColor = (status?: string) => {
 	return "default";
 };
 
+/** 事件驱动刷新的合并窗口：短时间内连续收到多个节点事件只请求一次。 */
+const EVENT_REFRESH_DEBOUNCE_MS = 300;
+
 
 const AnalysisNodePage = ({
 	script_id,
@@ -69,6 +72,8 @@ const AnalysisNodePage = ({
 	// 跨页多选：运行目标保存在组件状态里，翻页后仍然保留（data 只包含当前页数据）。
 	const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
 	const [runningSelected, setRunningSelected] = useState(false);
+	// 事件触发的静默刷新：进行中时不展示表格 loading / 刷新按钮转圈。
+	const [silentRefreshing, setSilentRefreshing] = useState(false);
 	const selectable = Boolean(onOk || onCancel);
 	const { setAnalysisNodeId, analysisNodeId } = useStoreRender()
 	const message = useGlobalMessage()
@@ -197,6 +202,9 @@ const AnalysisNodePage = ({
 		}
 	);
 
+	// 事件驱动的是后台静默刷新，不把 isFetching 用作可见 loading。
+	const showFetching = isFetching && !silentRefreshing;
+
 	const handleDelete = async (id: string) => {
 		try {
 			await deleteAnalysisNodeApi(id);
@@ -302,24 +310,60 @@ const AnalysisNodePage = ({
 	};
 	const { register, unregister } = useComponentStore();
 
+	// 事件回调通过 ref 读取最新数据和 refetch，避免闭包拿到挂载时的旧值。
+	const pageDataRef = useRef<AnalysisNodeItem[]>(data);
+	pageDataRef.current = data;
+	const refetchRef = useRef(refetch);
+	refetchRef.current = refetch;
+	// 节点事件去抖计时器。
+	const nodeRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	/** 只有事件里的节点出现在当前页（id 或 analysis_node_id 匹配）时才需要刷新。 */
+	const isNodeOnCurrentPage = useCallback((nodeId?: string) => {
+		const id = normalizeText(nodeId);
+		if (!id) return false;
+		return pageDataRef.current.some(
+			(item) => String(item.id) === id || String(item.analysis_node_id) === id
+		);
+	}, []);
+
+	/** 事件触发的列表刷新：合并窗口内的多次事件只执行一次，且不显示 loading。 */
+	const scheduleNodeRefresh = useCallback(() => {
+		if (nodeRefreshTimerRef.current) clearTimeout(nodeRefreshTimerRef.current);
+		nodeRefreshTimerRef.current = setTimeout(async () => {
+			nodeRefreshTimerRef.current = null;
+			setSilentRefreshing(true);
+			try {
+				await refetchRef.current();
+			} finally {
+				setSilentRefreshing(false);
+			}
+		}, EVENT_REFRESH_DEBOUNCE_MS);
+	}, []);
 
 	const instanceNode = useMemo(() => {
-		return {
-			analysisStarted: (args: any) => {
-				refetch()
-			},
-			analysisDone: (args: any) => {
-				refetch()
-			}
-
+		const handleNodeEvent = (method: string, args: any) => {
+			console.log(`AnalysisNodePage ${method}`, args)
+			// 非当前页的节点（含无法取到 id 的事件）不刷新，避免无意义的请求。
+			if (!isNodeOnCurrentPage(args?.id)) return;
+			scheduleNodeRefresh()
 		}
-	}, [])
+		return {
+			analysisStarted: (args: any) => handleNodeEvent("analysisStarted", args),
+			analysisDone: (args: any) => handleNodeEvent("analysisDone", args),
+		}
+	}, [isNodeOnCurrentPage, scheduleNodeRefresh])
+
 	useEffect(() => {
 		register("analysis", "*", instanceNode);
 		return () => {
 			unregister("analysis", "*", instanceNode);
-		}
-	}, []);
+			if (nodeRefreshTimerRef.current) {
+				clearTimeout(nodeRefreshTimerRef.current);
+				nodeRefreshTimerRef.current = null;
+			}
+		};
+	}, [register, unregister, instanceNode]);
 
 
 
@@ -352,7 +396,7 @@ const AnalysisNodePage = ({
 						>
 							Run Selected{selectedRunIds.length > 0 ? ` (${selectedRunIds.length})` : ""}
 						</Button>
-						<Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
+						<Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={showFetching}>
 							Refresh
 						</Button>
 					</Space>
@@ -367,7 +411,7 @@ const AnalysisNodePage = ({
 					rowKey="id"
 					columns={selectColumns}
 					dataSource={data}
-					loading={isLoading || isFetching}
+					loading={isLoading || showFetching}
 					size="small"
 					scroll={{ x: 1560 }}
 					locale={{ emptyText: error ? "Failed to load analysis nodes" : "No analysis nodes" }}
