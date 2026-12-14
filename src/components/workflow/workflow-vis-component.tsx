@@ -108,6 +108,9 @@ const WorkflowVisComponent: FC<Prop> = ({
                 } else {
                     payload.script_id = node.script_id;
                     if (node.scatter) payload.scatter = node.scatter;
+                    // gather 决定该节点是“聚合一次”还是跟随上游按样本展开，
+                    // 丢掉它会让合并节点被编译成每个样本一份，必须随结构保存。
+                    if (node.gather) payload.gather = node.gather;
                 }
                 return payload;
             });

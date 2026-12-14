@@ -102,6 +102,9 @@ export const formatWorkflowVisNode = (node: any, index: number) => {
         is_workflow_input: node?.is_workflow_input,
         position: position,
         scatter: node?.scatter,
+        // gather 与 scatter 一样是 DAG 语义字段（后端 io_schema 声明 / 节点显式声明），
+        // 画布必须原样带着它，否则保存时会被丢弃而退化成“按样本展开”。
+        gather: node?.gather,
         data: {
             label,
             color,
