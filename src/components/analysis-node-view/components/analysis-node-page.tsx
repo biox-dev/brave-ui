@@ -152,12 +152,6 @@ const AnalysisNodePage = ({
 			ellipsis: true,
 			render: (value: string) => value || "-",
 		}, {
-			title: "Executor",
-			dataIndex: "executor",
-			key: "executor",
-			width: 120,
-			render: (value: string) => value || "-",
-		}, {
 			title: "action",
 			key: "action",
 			fixed: "right",
