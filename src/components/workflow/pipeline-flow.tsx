@@ -11,7 +11,7 @@ import {
   applyNodeChanges,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Popover, Tag, Tooltip, theme } from 'antd';
 import { CodeOutlined, DownOutlined, EditOutlined, UpOutlined } from '@ant-design/icons';
 
@@ -559,8 +559,8 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
           const portColor = inferPortColor(input);
 
           return (
-            <Popover key={input.id || `${index}-in`} content={<div>{formatPortTitle(input)}</div>}>
-              <>
+            <Fragment key={input.id || `${index}-in`}>
+              <Popover content={<div>{formatPortTitle(input)}</div>}>
                 <Handle
                   type="target"
                   position={Position.Left}
@@ -577,28 +577,28 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
                     boxShadow: selected ? `0 0 0 2px ${portColor}33` : 'none',
                   }}
                 />
-                {portsCollapsed ? null : (
-                  <Tooltip title={formatPortTitle(input)}>
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: top - 9,
-                        left: 14,
-                        maxWidth: 108,
-                        fontSize: 11,
-                        lineHeight: '18px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        color: subTextColor,
-                      }}
-                    >
-                      {input?.display_name || input?.id}
-                    </div>
-                  </Tooltip>
-                )}
-              </>
-            </Popover>
+              </Popover>
+              {portsCollapsed ? null : (
+                <Tooltip title={formatPortTitle(input)}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: top - 9,
+                      left: 14,
+                      maxWidth: 108,
+                      fontSize: 11,
+                      lineHeight: '18px',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      color: subTextColor,
+                    }}
+                  >
+                    {input?.display_name || input?.id}
+                  </div>
+                </Tooltip>
+              )}
+            </Fragment>
           );
         })}
 
@@ -607,8 +607,8 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
           const portColor = inferPortColor(output);
 
           return (
-            <Popover key={output.id || `${index}-out`} content={<div>{formatPortTitle(output)}</div>}>
-              <>
+            <Fragment key={output.id || `${index}-out`}>
+              <Popover content={<div>{formatPortTitle(output)}</div>}>
                 <Handle
                   type="source"
                   position={Position.Right}
@@ -625,29 +625,29 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
                     boxShadow: selected ? `0 0 0 2px ${portColor}33` : 'none',
                   }}
                 />
-                {portsCollapsed ? null : (
-                  <Tooltip title={formatPortTitle(output)}>
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: top - 9,
-                        right: 14,
-                        maxWidth: 108,
-                        fontSize: 11,
-                        lineHeight: '18px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        textAlign: 'right',
-                        color: subTextColor,
-                      }}
-                    >
-                      {output?.display_name || output?.id}
-                    </div>
-                  </Tooltip>
-                )}
-              </>
-            </Popover>
+              </Popover>
+              {portsCollapsed ? null : (
+                <Tooltip title={formatPortTitle(output)}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: top - 9,
+                      right: 14,
+                      maxWidth: 108,
+                      fontSize: 11,
+                      lineHeight: '18px',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      textAlign: 'right',
+                      color: subTextColor,
+                    }}
+                  >
+                    {output?.display_name || output?.id}
+                  </div>
+                </Tooltip>
+              )}
+            </Fragment>
           );
         })}
       </div>
