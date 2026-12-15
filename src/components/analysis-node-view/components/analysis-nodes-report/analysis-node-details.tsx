@@ -1,8 +1,7 @@
-import { Button, Card, Flex, Modal, Popconfirm, Skeleton, Space, Tag, Tooltip, Typography } from "antd";
+import { Button, Card, Flex, Popconfirm, Skeleton, Space, Tag, Tooltip, Typography } from "antd";
 import axios from "axios";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { CloseOutlined, ControlOutlined, EditOutlined, ExportOutlined, RedoOutlined } from "@ant-design/icons";
-import AnalysisNodeTerminal from "@/components/container-manager/analysis-node-terminal";
 import AISummaryPanel from "@/components/ai-summary/ai-summary-panel";
 import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 import ViewResolver from "@/core/ui-renderer/ViewResolver";
@@ -86,8 +85,6 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     const { register, unregister } = useComponentStore();
     const message = useGlobalMessage();
     const [selectedSampleDetail, setSelectedSampleDetail] = useState<any>({});
-    // 运行中的节点可以打开容器终端（xterm.js -> WebSocket -> kubectl/docker exec）。
-    const [terminalOpen, setTerminalOpen] = useState(false);
     // 底部 ViewResolver 当前展示的视图：由路由视图段决定（刷新 / 前进后退 / 切标签页都能恢复），
     // 点击按钮时通过 setResultView 改 URL，不再用 useState 保存，避免"状态只活在内存里"。
     // 视图白名单由 ROUTE_VIEWS（@/routes/route-view）统一提供，这里不再重复传 views；
@@ -543,47 +540,24 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                             </Popconfirm>
                                         )}
 
-                                        {/* 底部面板终端（terminal-session）：按节点绑定的容器模板打开 / 聚焦持久终端标签。
-                                        终端容器由模板单独创建，与节点是否 running 无关，因此不做状态限制；
-                                        切页签、收起面板都不会断开 PTY，重复点击只会聚焦已有标签。 */}
-                                        <Tooltip
-                                            title={
-                                                nodeContainerId
-                                                    ? `Open terminal session in the bottom panel (container template ${nodeContainerId})`
-                                                    : "container_id is missing from the node detail"
-                                            }
-                                        >
-                                            <Button
-                                                size="small"
-                                                color="cyan"
-                                                variant="solid"
-                                                disabled={!nodeContainerId}
-                                                onClick={() => {
-                                                    void createContainerTerminalSessionApi({
-                                                        container_template_id: nodeContainerId,
-                                                    })
-                                                        .then((resp) => {
-                                                            openBottomTerminal(
-                                                                resp.data.session_id,
-                                                                resp.data.name || nodeTerminalTitle,
-                                                            );
-                                                        })
-                                                        .catch(() => {
-                                                            message.error("Failed to create terminal session");
-                                                        });
-                                                }}
-                                            >
-                                                Terminal Session
-                                            </Button>
-                                        </Tooltip>
-
-                                        {/* 弹窗终端直接 exec 进该节点自身的容器，必须节点 running 才可用。 */}
+                                        {/* 弹窗终端直接 exec 进该节点自身的容器，必须节点 running 才可用。
+                                            通过 invoke.nodeTerminal 打开（component-registry 统一托管弹窗），
+                                            不再在本组件内维护 terminalOpen / Modal。 */}
                                         {selectedSampleDetail.node?.status == "running" && (
                                             <Button
                                                 size="small"
                                                 color="cyan"
                                                 variant="solid"
-                                                onClick={() => setTerminalOpen(true)}
+                                                onClick={() => {
+                                                    invoke.nodeTerminal.open(
+                                                        { node: selectedSampleDetail.node },
+                                                        {
+                                                            width: 960,
+                                                            title: `Terminal - ${selectedSampleDetail.node?.name || selectedSampleDetail.node?.node_id || ""}`,
+                                                            footer: null,
+                                                        }
+                                                    );
+                                                }}
                                             >
                                                 Terminal
                                             </Button>
@@ -798,6 +772,40 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                     footer: null,
                                                 })
                                         }}>Logs</Tag>
+
+                                    {/* 底部面板终端（terminal-session）：按节点绑定的容器模板打开 / 聚焦持久终端标签。
+                                        终端容器由模板单独创建，与节点是否 running 无关，因此不做状态限制；
+                                        切页签、收起面板都不会断开 PTY，重复点击只会聚焦已有标签。 */}
+                                    <Tooltip
+                                        title={
+                                            nodeContainerId
+                                                ? `Open terminal session in the bottom panel (container template ${nodeContainerId})`
+                                                : "container_id is missing from the node detail"
+                                        }
+                                    >
+                                        <Button
+                                            size="small"
+                                            color="cyan"
+                                            variant="solid"
+                                            disabled={!nodeContainerId}
+                                            onClick={() => {
+                                                void createContainerTerminalSessionApi({
+                                                    container_template_id: nodeContainerId,
+                                                })
+                                                    .then((resp) => {
+                                                        openBottomTerminal(
+                                                            resp.data.session_id,
+                                                            resp.data.name || nodeTerminalTitle,
+                                                        );
+                                                    })
+                                                    .catch(() => {
+                                                        message.error("Failed to create terminal session");
+                                                    });
+                                            }}
+                                        >
+                                            Create Terminal
+                                        </Button>
+                                    </Tooltip>
                                 </Space>
                             </Flex>
                         </Card>
@@ -819,23 +827,6 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                     </Flex>
                 )}
             </PanelLayout>
-
-            {/* 终端弹窗不参与页面滚动区，挂在面板外层（antd Modal 会 portal 到 body）。 */}
-            <Modal
-                open={terminalOpen}
-                onCancel={() => setTerminalOpen(false)}
-                footer={null}
-                destroyOnClose
-                width={960}
-                title={`Terminal - ${selectedSampleDetail.node?.name || selectedSampleDetail.node?.node_id || ""}`}
-            >
-                {terminalOpen && (
-                    <AnalysisNodeTerminal
-                        id={nodeId}
-                        name={selectedSampleDetail.node?.name}
-                    />
-                )}
-            </Modal>
         </ParamsPanelLayout>
     );
 };

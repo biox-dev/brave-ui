@@ -13,6 +13,7 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import {
   CloseOutlined,
+  CodeOutlined,
   DeleteOutlined,
   DesktopOutlined,
   InfoCircleOutlined,
@@ -685,6 +686,27 @@ const AppSessionPage = ({
   );
 
   /**
+   * 打开应用会话容器的弹窗终端（invoke 方式，复用分析节点终端弹窗组件）。
+   *
+   * 后端走 `AppSessionTerminal`（`/container/app-session/:id/terminal`），
+   * 直接 exec 进该会话的容器；需要容器处于 running 状态。
+   */
+  const handleOpenTerminal = useCallback((record: AppSessionItem) => {
+    const sessionId = normalizeText(record.id);
+    if (!sessionId) {
+      return;
+    }
+    invoke.appSessionTerminal.open(
+      { app_session_id: sessionId, name: record.name },
+      {
+        title: `Terminal - ${record.name || sessionId}`,
+        width: 960,
+        footer: false,
+      }
+    );
+  }, []);
+
+  /**
    * 紧凑列：与容器模板列表 / 终端会话列表同一视觉语言 ——
    * 标题 + 次要信息一行，右侧悬停出现操作按钮，不显示宽表格的字段列。
    */
@@ -759,6 +781,15 @@ const AppSessionPage = ({
                   onClick={() => handleOpenRun(record)}
                 />
               </Tooltip>
+              <Tooltip title={phase === "running" ? "Terminal" : "Container is not running"}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CodeOutlined />}
+                  disabled={phase !== "running"}
+                  onClick={() => handleOpenTerminal(record)}
+                />
+              </Tooltip>
               {!isTerminalSession && (
                 <Tooltip title="Open">
                   <Button
@@ -831,7 +862,7 @@ const AppSessionPage = ({
         },
       },
     ],
-    [locale, pendingAction, runAction, handleDescribe, handleOpenRun]
+    [locale, pendingAction, runAction, handleDescribe, handleOpenRun, handleOpenTerminal]
   );
 
   const handleConfirm = () => {

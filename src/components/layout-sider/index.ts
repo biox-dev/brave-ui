@@ -37,6 +37,9 @@ const viewLoaders = {
     // 「Run in terminal」弹窗：向已存在的终端会话投递命令（invoke 方式打开）。
     containerTerminalRunDialog: () =>
         import("./container-template/container-terminal-run-dialog"),
+    // 应用会话终端弹窗（AppSessionTerminal）：与 nodeTerminal 复用同一个弹窗组件。
+    appSessionTerminal: () =>
+        import("@/components/container-manager/container-terminal-modal"),
     // VS Code 风格纵向堆叠：上面是容器模板列表，下面是终端会话列表。
     containerTemplateStack: () => import("./container-template/container-template-stack"),
     // VS Code 风格纵向堆叠：上面是智能体会话列表，下面是项目文件。

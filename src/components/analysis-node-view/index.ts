@@ -16,6 +16,8 @@ const analysisNodeViewLoaders = {
     // 节点原始请求参数（analysis_nodes.request_param）只读查看弹窗。
     nodeRequestParam: () => import("./components/node-request-param"),
     nodeLogs: () => import("./components/node-logs"),
+    // 节点弹窗终端（AnalysisNodeTerminal）：由 invoke.nodeTerminal 打开，不再在页面内联 Modal。
+    nodeTerminal: () => import("@/components/container-manager/container-terminal-modal"),
     nodeCommand: () => import("./components/node-command"),
     // 节点脚本文件（main.sh / main.R / main.py，对应 AnalysisNode.ScriptFile()）查看 / 编辑。
     nodeScriptFile: () => import("./components/node-script-file"),
