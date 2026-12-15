@@ -10,7 +10,7 @@ import AnalysisNodeDetails from "./analysis-nodes-report/analysis-node-details";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { useI18n } from "@/hooks/useI18n";
-import { formatRelativeTime } from "@/utils/time";
+import { formatRelativeTime, formatRunDuration } from "@/utils/time";
 import { http } from "@/api/client/http";
 import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 
@@ -54,6 +54,7 @@ const statusColor = (status?: string) => {
 	if (v === "skipped" || v === "stopped") return "default";
 	return "default";
 };
+
 
 /** 事件驱动刷新的合并窗口：短时间内连续收到多个节点事件只请求一次。 */
 const EVENT_REFRESH_DEBOUNCE_MS = 300;
@@ -104,6 +105,12 @@ const AnalysisNodePage = ({
 
 			ellipsis: true,
 			render: (value: string) => value || "-",
+		},{
+			title: "Run Time",
+			dataIndex: "duration_seconds",
+			key: "duration_seconds",
+			width: 120,
+			render: (_: unknown, record: AnalysisNodeItem) => formatRunDuration(record.duration_seconds),
 		},{
 			title: "Updated At",
 			dataIndex: "updated_at",

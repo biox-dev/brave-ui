@@ -60,6 +60,8 @@ export interface AnalysisNodeItem {
 	updated_at: string;
 	started_at?: string;
 	finished_at?: string;
+	/** 节点本次运行耗时（秒），0 表示未运行或历史数据。 */
+	duration_seconds?: number;
 	output_dir?: string;
 	workspace_dir?: string;
 }

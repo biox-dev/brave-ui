@@ -73,6 +73,25 @@ export const formatDate = (value: TimeInput, fallback: string = "-"): string => 
 /**
  * 格式化为相对时间（如 "3 分钟前"）
  */
+/**
+ * 把运行耗时（秒）格式化为紧凑的时长文本；0/缺失显示为 "-"。
+ */
+export const formatRunDuration = (seconds?: number | string | null, fallback: string = "-"): string => {
+  const value = typeof seconds === "string" ? Number(seconds) : seconds;
+  if (value === undefined || value === null || !Number.isFinite(value) || value <= 0) {
+    return fallback;
+  }
+  if (value < 1) return `${Math.round(value * 1000)}ms`;
+  if (value < 60) return `${Math.round(value * 10) / 10}s`;
+  const totalSeconds = Math.round(value);
+  const minutes = Math.floor(totalSeconds / 60);
+  const restSeconds = totalSeconds % 60;
+  if (minutes < 60) return `${minutes}m ${restSeconds.toString().padStart(2, "0")}s`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  return `${hours}h ${restMinutes.toString().padStart(2, "0")}m`;
+};
+
 export const formatRelativeTime = (value: TimeInput,  locale: string,fallback: string = "-"): string => {
   const date = toDate(value);
   if (!date) {

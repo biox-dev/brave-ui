@@ -21,6 +21,7 @@ import { AnalysisNodeFilesRender } from "../result-render/components/analysis-no
 import { NodeParamsRender } from "../result-render/components/node-params-render";
 import { createContainerTerminalSessionApi } from "@/api/container-template-terminal";
 import { openBottomTerminal } from "@/layout/bottom-panel-store";
+import { formatRunDuration } from "@/utils/time";
 
 type NodeResultAsset = {
     images?: any[];
@@ -637,6 +638,9 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                     <Typography.Text type="secondary">node: {selectedSampleDetail.node?.node_id}</Typography.Text>
                                     <Typography.Text type="secondary">
                                         analysis_node_id: {selectedSampleDetail.node?.id}
+                                    </Typography.Text>
+                                    <Typography.Text type="secondary">
+                                        run time: {formatRunDuration(selectedSampleDetail.node?.duration_seconds)}
                                     </Typography.Text>
                                     {selectedSampleDetail.node?.script_id && <Typography.Text type="secondary">
                                         script_id: {selectedSampleDetail.node?.script_id}
