@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, App, Button, Card, Flex, Popconfirm, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Flex, Input, Popconfirm, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined, ReloadOutlined, PlayCircleOutlined } from "@ant-design/icons";
 import { useAnalysisNodePageQuery } from "@/hooks/usePaginationV2";
@@ -72,6 +72,8 @@ const AnalysisNodePage = ({
 	// 跨页多选：运行目标保存在组件状态里，翻页后仍然保留（data 只包含当前页数据）。
 	const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
 	const [runningSelected, setRunningSelected] = useState(false);
+	// 搜索输入框内容（未提交）与已提交到后端的 keyword 分开，回车/点击搜索才请求。
+	const [keywordInput, setKeywordInput] = useState("");
 	// 事件触发的静默刷新：进行中时不展示表格 loading / 刷新按钮转圈。
 	const [silentRefreshing, setSilentRefreshing] = useState(false);
 	const selectable = Boolean(onOk || onCancel);
@@ -265,6 +267,16 @@ const AnalysisNodePage = ({
 		});
 	}, [script_id, analysis_id, setQuery]);
 
+	// 提交关键字搜索：keyword 作为顶层参数发给后端（按节点名称 / 节点 ID / 脚本名模糊匹配）。
+	const applyKeywordSearch = useCallback(
+		(value?: string) => {
+			const next = value ?? keywordInput;
+			setKeywordInput(next);
+			setQuery({ keyword: normalizeText(next) });
+		},
+		[keywordInput, setQuery]
+	);
+
 	const selectedItem = useMemo(() => data.find((item) => item.id === selectedId), [data, selectedId]);
 
 	const selectColumns = useMemo<ColumnsType<AnalysisNodeItem>>(() => {
@@ -374,7 +386,29 @@ const AnalysisNodePage = ({
 				size="small"
 				variant="borderless"
 				style={{ boxShadow: "none" }}
-				title={title || "Analysis Node List By Active Project"}
+				title={
+					<Flex align="center" gap={8} wrap="nowrap">
+						<span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>
+							{title || "Analysis Node List By Active Project"}
+						</span>
+						<Input.Search
+							allowClear
+							size="small"
+							enterButton="Search"
+							placeholder="Search by node name / node ID / script name"
+							value={keywordInput}
+							onChange={(event) => {
+								const value = event.target.value;
+								setKeywordInput(value);
+								if (!value.trim()) {
+									setQuery({ keyword: undefined });
+								}
+							}}
+							onSearch={(value) => applyKeywordSearch(value)}
+							style={{ width: 320 }}
+						/>
+					</Flex>
+				}
 				extra={
 					<Space>
 						<Text type="secondary">Total: {total}</Text>
@@ -388,6 +422,7 @@ const AnalysisNodePage = ({
 						) : null}
 
 						<Button
+							size="small"
 							icon={<PlayCircleOutlined />}
 							onClick={handleRunSelectedNodes}
 							loading={runningSelected}
@@ -396,7 +431,12 @@ const AnalysisNodePage = ({
 						>
 							Run Selected{selectedRunIds.length > 0 ? ` (${selectedRunIds.length})` : ""}
 						</Button>
-						<Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={showFetching}>
+						<Button
+							size="small"
+							icon={<ReloadOutlined />}
+							onClick={() => refetch()}
+							loading={showFetching}
+						>
 							Refresh
 						</Button>
 					</Space>
@@ -460,9 +500,11 @@ const AnalysisNodePage = ({
 				/>
 
 				{selectable && (
-					<Flex justify="end" gap="small" style={{ marginTop: 12 }}>
-						<Button onClick={handleCancel}>Cancel</Button>
-						<Button type="primary" disabled={!selectedItem} onClick={handleConfirm}>
+					<Flex justify="end" gap={8} style={{ marginTop: 12 }}>
+						<Button size="small" onClick={handleCancel}>
+							Cancel
+						</Button>
+						<Button size="small" type="primary" disabled={!selectedItem} onClick={handleConfirm}>
 							Confirm
 						</Button>
 					</Flex>

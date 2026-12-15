@@ -69,6 +69,8 @@ export interface AnalysisNodePageQuery {
 	analysis_id?: string;
 	/** 只返回指定 Agent 会话创建的节点（不传则不过滤）。 */
 	session_id?: string;
+	/** 统一关键字搜索：后端按节点名称 / 节点 ID / 脚本名模糊匹配。 */
+	keyword?: string;
 }
 
 export const pageAnalysisNodeByProjectApi = (payload: PageRequest<AnalysisNodePageQuery>) => {
