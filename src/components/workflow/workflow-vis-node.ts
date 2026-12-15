@@ -11,8 +11,6 @@ export type WorkflowVisRuntimeJob = {
     cache_hit?: boolean
     exit_code?: number
     error_message?: string
-    job_id?: string
-    pid?: number
     started_at?: string
     finished_at?: string
 }
