@@ -34,7 +34,7 @@ interface StorePageItem {
     category?: string
     tags?: any
     img?: string
-    remotes?: { name: string; urls: string[] }[]
+    remote_url?: string
     publish_urls?: any
     log?: string
     version?: string

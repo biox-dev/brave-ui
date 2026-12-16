@@ -146,7 +146,7 @@ const StoreContent: FC<StoreContentProps> = ({
                             title={`ReDownload ${store?.store?.name || storeId} ?`}
                             onConfirm={async () => {
 								await http.post(`/store/redownload`, {
-									id: store?.store?.id || storeId,
+									store_id: store?.store?.store_id || storeId,
 								});
 								message.success("ReDownload success!");
                                 loadData(storeId);

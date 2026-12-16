@@ -1,17 +1,11 @@
 import { http } from "@/api/client/http";
-import type { GitRemote } from "./git";
 
 /**
  * store（商店/发布产物）相关接口。
  *
- * 目前只有「发布到远程」这一组：
- *   - `GET  /store/get`            → 读取 store 详情（用于展示已配置的远程仓库）；
- *   - `POST /store/publish-remote` → 把 url 写成 store 裸仓库的 git remote（github / gitee ...）。
- *
- * store 表已删除 url 列：目标地址保存在 store 裸仓库的 git remote 配置里，
- * 因此详情接口通过 `remotes` 返回仓库当前配置的所有 remote。
- * `POST /store/publish-remote` 会把 url 写成 remote 并把 store 当前分支 push 到该远端，
- * 响应里的 `published` / `pushed` 如实反映推送结果。
+ * 约定每个 store 只有一个远程源 origin：
+ *   - `GET  /store/get`            → 读取 store 详情（含唯一远程源地址 remote_url）；
+ *   - `POST /store/publish-remote` → 把 url 写成 origin 并推送 store 当前分支。
  */
 
 /** `store.publish_urls` 里的一条：同一仓库的 SSH / HTTPS 两种地址。 */
@@ -34,8 +28,8 @@ export interface StoreDetail {
 	store_path?: string;
 	category?: string;
 	img?: string;
-	/** store 裸仓库上配置的远程仓库列表（发布到远程时写入，不落库）。 */
-	remotes?: GitRemote[] | null;
+	/** store 裸仓库唯一远程源 origin 的地址（不落库）。 */
+	remote_url?: string | null;
 	publish_urls?: StorePublishURL[] | null;
 	message?: string;
 	created_at?: string;
@@ -66,16 +60,10 @@ export interface PublishStoreRemoteResponse {
 	message: string;
 	/** store 业务标识（workflow_id / script_id）。 */
 	store_id: string;
-	/** 本次提交的目标远程地址（已 trim）。 */
+	/** 本次提交的目标远程地址（已 trim，写入唯一远程源 origin）。 */
 	url: string;
-	/** 本次地址对应的 remote 名（github / gitee / gitlab ...）。 */
-	remote: string;
-	/** 是否为本次新增的 remote；false 表示该地址此前已配置、本次跳过添加。 */
-	remote_added: boolean;
 	/** 本次推送的分支名（store 裸仓库当前分支）。 */
 	branch: string;
-	/** 写入后 store 裸仓库上配置的全部 remote。 */
-	remotes: GitRemote[];
 	/** 是否完成了远程发布（push 成功；已是最新也算成功）。 */
 	published: boolean;
 	/** 本次是否真的推送了新提交；false 表示远端已是最新。 */
@@ -84,7 +72,7 @@ export interface PublishStoreRemoteResponse {
 	up_to_date: boolean;
 }
 
-/** 发布到远程：把 storeId（业务 store_id，即 workflow_id/script_id）对应 store 的 url 写成其裸仓库的 git remote。 */
+/** 发布到远程：把 storeId（业务 store_id，即 workflow_id/script_id）对应 store 的 url 写成其唯一远程源 origin。 */
 export const publishStoreRemoteApi = async (storeId: string | number, url: string) => {
 	const resp = await http.post<PublishStoreRemoteResponse>(
 		"/store/publish-remote",

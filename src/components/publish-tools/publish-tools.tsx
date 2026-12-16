@@ -139,17 +139,17 @@ const PublishTools: FC<any> = ({ relation_id, store_id,callback }) => {
                         </Tooltip>
                     }
                 }, {
-                    title: "remotes",
-                    dataIndex: "remotes",
-                    key: "remotes",
+                    title: "remote source",
+                    dataIndex: "remote_url",
+                    key: "remote_url",
                     render: (value: any) => {
-                        const remotes: { name: string; urls: string[] }[] = Array.isArray(value) ? value : []
-                        if (remotes.length === 0) {
+                        const url = typeof value === "string" ? value.trim() : ""
+                        if (!url) {
                             return "-"
                         }
                         return (
-                            <Tooltip title={remotes.map((remote) => `${remote.name}: ${remote.urls.join(", ")}`).join(" / ")}>
-                                <span>{remotes.map((remote) => remote.name).join(", ")}</span>
+                            <Tooltip title={url}>
+                                <span style={{ wordBreak: "break-all" }}>{url}</span>
                             </Tooltip>
                         )
                     }

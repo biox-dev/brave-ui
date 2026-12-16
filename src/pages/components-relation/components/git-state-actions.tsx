@@ -76,8 +76,8 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 	const { locale } = useI18n()
 	const zh = locale === "zh_CN"
 
-	// 正在「检查更新」的 remote 名（空串表示空闲；同一时刻只允许一个在拉取）。
-	const [checkingUpdate, setCheckingUpdate] = useState("")
+	// 是否正在从唯一远程源 origin 「检查更新」。
+	const [checkingUpdate, setCheckingUpdate] = useState(false)
 	const [reinstalling, setReinstalling] = useState(false)
 	// 「生成导出文件并提交」的展开状态 / 可选 commit message / 提交中标记。
 	const [commitOpen, setCommitOpen] = useState(false)
@@ -120,9 +120,8 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 		return null
 	}
 
-	// store 裸仓库上配置的远程仓库（发布到远程时写入 git remote，不落库）：
-	// 可能多个（github / gitee / origin ...），因此下面都按列表展示。
-	const remotes = state.remotes ?? []
+	// store 裸仓库的唯一远程源 origin（发布/下载时写入，不落库）。
+	const remoteURL = toText(state.remote_url).trim()
 
 	const handleGenerateFiles = async () => {
 		if (!componentId || committing) {
@@ -146,23 +145,21 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 	}
 
 	/**
-	 * 「检查更新」：把 store 裸仓库从指定 remote 拉到最新。
-	 *
-	 * `/store/redownload` 需要 `remote_name`（后端 `ReDownloadStore`，为空才回退 origin），
-	 * 因此入口挂在「远程仓库」弹层的每个 remote 上，逐个 remote 触发。
+	 * 「检查更新」：把 store 裸仓库从唯一远程源 origin 拉到最新。
+	 * `/store/redownload` 只需要 store_id（后端只操作 origin）。
 	 */
-	const handleCheckUpdate = async (remoteName: string) => {
+	const handleCheckUpdate = async () => {
 		if (!storeId || checkingUpdate) {
 			return
 		}
-		setCheckingUpdate(remoteName)
+		setCheckingUpdate(true)
 		try {
 			// 错误已由 http 拦截器统一提示。
-			await http.post(`/store/redownload`, { store_id: storeId, remote_name: remoteName })
-			message.success(zh ? `已从 ${remoteName} 更新 store` : `Store refreshed from ${remoteName}`)
+			await http.post(`/store/redownload`, { store_id: storeId })
+			message.success(zh ? "已从 origin 更新 store" : "Store refreshed from origin")
 			onReload?.()
 		} finally {
-			setCheckingUpdate("")
+			setCheckingUpdate(false)
 		}
 	}
 
@@ -271,53 +268,39 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 			{detailRow(zh ? "未提交改动" : "Local edits", flagCell(!!state.local_dirty))}
 			{detailRow(zh ? "本地领先 store" : "Local ahead", flagCell(!!state.local_ahead))}
 			{detailRow(zh ? "store 领先本地" : "Store ahead", flagCell(!!state.store_ahead))}
-			{detailRow(
-				zh ? "远程仓库" : "Remotes",
-				remotes.length === 0
-					? "-"
-					: remotes.map((remote) => `${remote.name}: ${remote.urls.join(", ")}`).join(" / "),
-			)}
-		</div>
+{detailRow(zh ? "远程源" : "Remote source", remoteURL || "-")}
+	</div>
 	)
 
-	// 远程仓库列表：每个 remote 一行，地址可点击时跳浏览器（本地路径 / 未知协议则只展示文本）；
-	// 右侧是该 remote 的「检查更新」按钮（/store/redownload + remote_name）。
-	const remotesContent = (
+	// 唯一远程源 origin：地址可点击时跳浏览器（本地路径 / 未知协议则只展示文本）；
+	// 右侧是「检查更新」按钮（/store/redownload，只需要 store_id）。
+	const remoteContent = (
 		<div style={{ maxWidth: 460, fontSize: 12 }}>
-			{remotes.map((remote) => (
-				<div key={remote.name} style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
-					<div style={{ flex: 1, minWidth: 0 }}>
-						<Tag color="blue" style={{ marginInlineEnd: 8 }}>
-							{remote.name}
-						</Tag>
-						{remote.urls.map((rawURL) => {
-							const webURL = toWebURL(rawURL)
-							return (
-								<div key={rawURL} style={{ marginTop: 4, wordBreak: "break-all" }}>
-									{webURL ? (
-										<a href={webURL} target="_blank" rel="noopener noreferrer">
-											{rawURL}
-										</a>
-									) : (
-										<span>{rawURL}</span>
-									)}
-								</div>
-							)
-						})}
-					</div>
-					<Button
-						size="small"
-						color="cyan"
-						variant="outlined"
-						icon={<SyncOutlined />}
-						loading={checkingUpdate === remote.name}
-						disabled={!storeId || reinstalling || committing || (checkingUpdate !== "" && checkingUpdate !== remote.name)}
-						onClick={() => handleCheckUpdate(remote.name)}
-					>
-						{zh ? "检查更新" : "Check Update"}
-					</Button>
+			<div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+				<div style={{ flex: 1, minWidth: 0 }}>
+					<Tag color="blue" style={{ marginInlineEnd: 8 }}>
+						origin
+					</Tag>
+					{toWebURL(remoteURL) ? (
+						<a href={toWebURL(remoteURL)} target="_blank" rel="noopener noreferrer" style={{ wordBreak: "break-all" }}>
+							{remoteURL}
+						</a>
+					) : (
+						<span style={{ wordBreak: "break-all" }}>{remoteURL}</span>
+					)}
 				</div>
-			))}
+				<Button
+					size="small"
+					color="cyan"
+					variant="outlined"
+					icon={<SyncOutlined />}
+					loading={checkingUpdate}
+					disabled={!storeId || reinstalling || committing || checkingUpdate}
+					onClick={handleCheckUpdate}
+				>
+					{zh ? "检查更新" : "Check Update"}
+				</Button>
+			</div>
 		</div>
 	)
 
@@ -354,19 +337,17 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 				</span>
 			</Popover>
 
-			{/* 远程仓库：store 裸仓库上配置的 remote（发布到远程时写入，不落库），可能多个。 */}
-			{remotes.length > 0 && (
+			{/* 唯一远程源 origin（下载/发布时写入，不落库）。 */}
+			{remoteURL !== "" && (
 				<Popover
 					trigger="click"
 					placement="bottomLeft"
-					title={zh ? "远程仓库" : "Remotes"}
-					content={remotesContent}
+					title={zh ? "远程源" : "Remote source"}
+					content={remoteContent}
 				>
-					<span style={{ cursor: "pointer" }}>
-						<Tag color="geekblue" icon={<LinkOutlined />} style={{ marginInlineEnd: 0 }}>
-							{remotes.length}
-						</Tag>
-					</span>
+					<Button size="small" color="geekblue" variant="outlined" icon={<LinkOutlined />}>
+						origin
+					</Button>
 				</Popover>
 			)}
 

@@ -3,23 +3,17 @@ import {
 	publishStoreRemoteApi,
 	type StoreDetail,
 } from "@/api/pipeline/store";
-import type { GitRemote } from "@/api/pipeline/git";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { LinkOutlined } from "@ant-design/icons";
 import { Alert, Button, Form, Input, Space, Spin, Tag, Tooltip, Typography } from "antd";
 import { FC, useEffect, useState } from "react";
 
 /**
- * 「发布到远程」抽屉：把 store 裸仓库的地址配置成 git remote（github / gitee ...）并把
- * store 当前分支 push 上去。
+ * 「发布到远程」抽屉：把 store 仓库的唯一远程源 origin 指向目标地址，并把 store 当前分支 push 上去。
  *
- * store 表已删除 url 列，目标地址保存在 store 裸仓库的 git remote 配置里，所以本组件：
- *   - 读出 store 详情，列出仓库当前已配置的所有 remote（可点击回填、便于再次发布）；
- *   - 提交成功后用后端返回的 remote 列表刷新展示，并按 published / up_to_date 如实提示
- *     （已推送 / 远端已是最新）。
- *
- * 支持配置多个远端（一次发布到 github + gitee）：同一个地址重复提交会被识别为已存在，
- * 但仍会执行 push（「组件改完再发布一次」正是主路径）。
+ * 约定每个 store 只有一个远程源 origin：
+ *   - 读出 store 详情，直接展示当前唯一的 source（remote_url）并回填到输入框；
+ *   - 提交后后端把地址写到 origin 并 push，本组件刷新展示唯一的 source。
  *
  * 通过 `invoke.publishStore.open({ store_id })` 打开（注册见 ./index.ts），
  * 抽屉以 `footer: null` 打开，因此按钮由本组件自己渲染。
@@ -64,8 +58,8 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 	const [publishing, setPublishing] = useState(false);
 
 	const hasStoreID = store_id !== undefined && store_id !== null && store_id !== "";
-	/** store 裸仓库上当前配置的 remote（后端从磁盘实时读取，不落库）。 */
-	const remotes: GitRemote[] = detail?.remotes ?? [];
+	/** store 仓库当前唯一远程源 origin 的地址（后端从磁盘实时读取，不落库）。 */
+	const remoteURL = (detail?.remote_url ?? "").trim();
 
 	useEffect(() => {
 		if (!hasStoreID) {
@@ -80,6 +74,9 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 					return;
 				}
 				setDetail(data);
+				if (data.remote_url) {
+					form.setFieldValue("url", data.remote_url);
+				}
 			})
 			.catch((error) => {
 				if (alive) {
@@ -115,13 +112,13 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 		setPublishing(true);
 		try {
 			const resp = await publishStoreRemoteApi(store_id, values.url);
-			// 后端返回写入后的完整 remote 列表，直接用它刷新展示。
-			setDetail((prev) => (prev ? { ...prev, remotes: resp.remotes ?? prev.remotes } : prev));
+			// 后端返回写入后的唯一远程源地址，直接用它刷新展示。
+			setDetail((prev) => (prev ? { ...prev, remote_url: resp.url } : prev));
 			if (!resp.published) {
 				// 兼容性兜底：push 失败时后端会返回错误响应，正常不会走到这里。
-				message.warning(`Remote "${resp.remote}" configured, but nothing was published.`);
+				message.warning("Origin configured, but nothing was published.");
 			} else if (resp.up_to_date) {
-				message.info(`Remote "${resp.remote}" is already up to date on branch ${resp.branch}.`);
+				message.info(`Origin is already up to date on branch ${resp.branch}.`);
 			} else {
 				message.success(`Pushed branch ${resp.branch} to ${resp.url}`);
 			}
@@ -140,8 +137,8 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 				type="info"
 				showIcon
 				style={{ marginBottom: 16 }}
-				message="Publish store to remote"
-				description="The url below is added as a git remote of the store repository (a bare repo), then the store's current branch is force-pushed to it. Embed credentials in the url (https://<user>:<token>@host/owner/repo.git) when the remote requires authentication."
+				message="Publish store to origin"
+				description="The url below becomes the store repository's only remote source (origin), then the store's current branch is force-pushed to it. Embed credentials in the url (https://<user>:<token>@host/owner/repo.git) when the remote requires authentication."
 			/>
 
 			<Form form={form} layout="vertical">
@@ -154,49 +151,36 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 				</Form.Item>
 			</Form>
 
-			{remotes.length > 0 ? (
+			{remoteURL ? (
 				<div style={{ marginTop: 8 }}>
-					<Typography.Text type="secondary">
-						Remotes configured in the store repository ({remotes.length})
-					</Typography.Text>
-					<Space direction="vertical" size={4} style={{ width: "100%", marginTop: 8 }}>
-						{remotes.map((remote) => (
-							<div key={remote.name}>
-								<Tag color="blue" style={{ marginInlineEnd: 8 }}>
-									{remote.name}
-								</Tag>
-								{remote.urls.map((url) => {
-									const webURL = toWebURL(url);
-									return (
-										<span key={url}>
-											<Tooltip title="Click to fill in the url above">
-												<Typography.Link
-													onClick={() => form.setFieldValue("url", url)}
-													style={{ marginInlineEnd: 4, wordBreak: "break-all" }}
-												>
-													{url}
-												</Typography.Link>
-											</Tooltip>
-											{webURL && (
-												<Tooltip title={webURL}>
-													<Button
-														type="text"
-														size="small"
-														icon={<LinkOutlined />}
-														onClick={() => window.open(webURL, "_blank")}
-													/>
-												</Tooltip>
-											)}
-										</span>
-									);
-								})}
-							</div>
-						))}
-					</Space>
+					<Typography.Text type="secondary">Current remote source</Typography.Text>
+					<div style={{ marginTop: 8 }}>
+						<Tag color="blue" style={{ marginInlineEnd: 8 }}>
+							origin
+						</Tag>
+						<Tooltip title="Click to fill in the url above">
+							<Typography.Link
+								onClick={() => form.setFieldValue("url", remoteURL)}
+								style={{ marginInlineEnd: 4, wordBreak: "break-all" }}
+							>
+								{remoteURL}
+							</Typography.Link>
+						</Tooltip>
+						{toWebURL(remoteURL) && (
+							<Tooltip title={toWebURL(remoteURL)}>
+								<Button
+									type="text"
+									size="small"
+									icon={<LinkOutlined />}
+									onClick={() => window.open(toWebURL(remoteURL), "_blank")}
+								/>
+							</Tooltip>
+						)}
+					</div>
 				</div>
 			) : (
 				<Typography.Text type="secondary">
-					No remote configured in the store repository yet. Add one above to publish to multiple targets (e.g. GitHub + Gitee).
+					No remote source configured in the store repository yet.
 				</Typography.Text>
 			)}
 
