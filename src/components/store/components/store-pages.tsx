@@ -30,7 +30,6 @@ interface StorePageItem {
     origin?: string
     status?: string
     path?: string
-    path_name?: string
     store_path?: string
     category?: string
     tags?: any
@@ -141,11 +140,11 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
     // 发布到远程：打开 publish-store-remote 抽屉，把目标地址写成 store 裸仓库的 git remote。
     const openPublishRemote = (item: StorePageItem) => {
         invoke.publishStore.open(
-            { store_id: item?.id },
+            { store_id: item?.store_id },
             {
                 footer: null,
                 width: 640,
-                title: `Publish Remote · ${item?.name || item?.id}`,
+                title: `Publish Remote · ${item?.name || item?.store_id}`,
             },
         )
     }
@@ -263,8 +262,8 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
                             title={`Install ${item.name} ?`}
                             onConfirm={async () => {
                                 const endpoint = normalizedStoreType === "script"
-                                    ? `/workflow/install-script/${item.id}`
-                                    : `/workflow/install-workflow/${item.id}`
+                                    ? `/workflow/install-script/${encodeURIComponent(item.store_id)}`
+                                    : `/workflow/install-workflow/${encodeURIComponent(item.store_id)}`
                                 await http.post(endpoint, {}, { timeout: 60000 })
                                 message.success(`Install success!`)
                                 onOk && onOk()
@@ -287,7 +286,7 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
                             okText="Install as New Script"
                             title={`Install ${item.name} as a new script?`}
                             onConfirm={async () => {
-                                await http.post(`/workflow/install-script/${item.id}?create=true`, {}, { timeout: 60000 })
+                                await http.post(`/workflow/install-script/${encodeURIComponent(item.store_id)}?create=true`, {}, { timeout: 60000 })
                                 message.success(`Installed as new script successfully!`)
                                 onOk && onOk()
                             }}
@@ -303,7 +302,7 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
                         <Popconfirm
                             title={`ReDownload ${item?.name || item?.id} ?`}
                             onConfirm={async () => {
-                                await http.post(`/store/redownload`, { id: item?.id })
+                                await http.post(`/store/redownload`, { store_id: item?.store_id })
                                 message.success("ReDownload success!")
                                 refetch()
                             }}

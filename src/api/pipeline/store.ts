@@ -26,11 +26,11 @@ export interface StorePublishURL {
 export interface StoreDetail {
 	/** store 表 int64 主键，后端 `json:"id,string"`。 */
 	id: string;
+	store_id?: string;
 	store_type: string;
 	name?: string;
 	origin?: string;
 	status?: string;
-	path_name?: string;
 	store_path?: string;
 	category?: string;
 	img?: string;
@@ -51,10 +51,20 @@ export const getStoreApi = async (storeId: string | number) => {
 	return resp.data;
 };
 
+/** 按业务 store_id（workflow_id / script_id）读取 store 详情。 */
+export const getStoreByStoreIDApi = async (storeId: string | number) => {
+	const resp = await http.get<StoreDetail>("/store/get-by-store-id", {
+		params: { store_id: String(storeId) },
+		skipGlobalError: true,
+	});
+	return resp.data;
+};
+
+
 /** `POST /store/publish-remote` 的响应。 */
 export interface PublishStoreRemoteResponse {
 	message: string;
-	/** store 表 int64 主键（字符串）。 */
+	/** store 业务标识（workflow_id / script_id）。 */
 	store_id: string;
 	/** 本次提交的目标远程地址（已 trim）。 */
 	url: string;
@@ -74,7 +84,7 @@ export interface PublishStoreRemoteResponse {
 	up_to_date: boolean;
 }
 
-/** 发布到远程：把 storeId 对应 store 的 url 写成其裸仓库的 git remote（github / gitee ...）。 */
+/** 发布到远程：把 storeId（业务 store_id，即 workflow_id/script_id）对应 store 的 url 写成其裸仓库的 git remote。 */
 export const publishStoreRemoteApi = async (storeId: string | number, url: string) => {
 	const resp = await http.post<PublishStoreRemoteResponse>(
 		"/store/publish-remote",

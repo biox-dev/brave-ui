@@ -86,7 +86,10 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 
 	const state = readGitState(item?.git_state)
 	const version = toText(item?.version)
-	const storeId = toText(item?.store_id)
+	// 组件业务标识（workflow_id / script_id），同时就是对应 store 的 StoreID。
+	const storeId = entity === "script"
+		? toText(item?.component_id || item?.script_id)
+		: toText(item?.workflow_id)
 	// 组件 int64 主键（后端 `json:"id,string"`，前端收到的就是字符串）。
 	const componentId = toText(item?.id)
 
@@ -155,7 +158,7 @@ const GitStateActions: FC<GitStateActionsProps> = ({ entity, item, onReload }) =
 		setCheckingUpdate(remoteName)
 		try {
 			// 错误已由 http 拦截器统一提示。
-			await http.post(`/store/redownload`, { id: storeId, remote_name: remoteName })
+			await http.post(`/store/redownload`, { store_id: storeId, remote_name: remoteName })
 			message.success(zh ? `已从 ${remoteName} 更新 store` : `Store refreshed from ${remoteName}`)
 			onReload?.()
 		} finally {

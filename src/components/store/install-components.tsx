@@ -72,8 +72,7 @@ const InstallComponents: FC<any> = ({ relation_type, onOk,onCancel }) => {
                 }
                 try {
                     const payload = {
-                        ...downloadParams,
-                        store_type: relation_type,
+                        url: downloadParams.url,
                     }
                     const resp = await http.post(`/store/download`, payload)
 

@@ -370,14 +370,14 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
 
 
     useEffect(() => {
-        if (component?.store_id) {
-            register("store", component?.store_id, instance);
+        if (component?.workflow_id) {
+            register("store", component?.workflow_id, instance);
             return () => {
-                unregister("store", component?.store_id, instance);
+                unregister("store", component?.workflow_id, instance);
             };
         }
 
-    }, [component?.store_id, instance, register, unregister]);
+    }, [component?.workflow_id, instance, register, unregister]);
 
 
     const zh = locale !== "en_US"
@@ -567,7 +567,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                                         store={component}
                                         setView={setView}
                                         ref={leftRef}
-                                        store_id={component?.store_id}
+                                        store_id={component?.workflow_id}
                                         relation_id={component?.relation_id}
                                         workflow_id={activeWorkflowId}
                                         workflow={component}

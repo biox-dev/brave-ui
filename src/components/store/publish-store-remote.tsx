@@ -1,5 +1,5 @@
 import {
-	getStoreApi,
+	getStoreByStoreIDApi,
 	publishStoreRemoteApi,
 	type StoreDetail,
 } from "@/api/pipeline/store";
@@ -25,7 +25,7 @@ import { FC, useEffect, useState } from "react";
  * 抽屉以 `footer: null` 打开，因此按钮由本组件自己渲染。
  */
 export interface PublishStoreRemoteProps {
-	/** store 表 int64 主键（后端 `json:"id,string"`，前端拿到的是字符串）。 */
+	/** store 业务标识（workflow_id / script_id）。 */
 	store_id?: string | number;
 	/** 提交成功回调（`invoke.xxx.openDrawerAsync` 模式下用于 resolve 结果）。 */
 	onOk?: (data?: unknown) => void;
@@ -74,7 +74,7 @@ const PublishStoreRemote: FC<PublishStoreRemoteProps> = ({ store_id, onOk, onCan
 
 		let alive = true;
 		setLoading(true);
-		getStoreApi(store_id)
+		getStoreByStoreIDApi(store_id)
 			.then((data) => {
 				if (!alive) {
 					return;

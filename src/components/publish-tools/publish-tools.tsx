@@ -130,9 +130,9 @@ const PublishTools: FC<any> = ({ relation_id, store_id,callback }) => {
                     dataIndex: "category",
                     key: "category",
                 }, {
-                    title: "path_name",
-                    dataIndex: "path_name",
-                    key: "path_name",
+                    title: "store_id",
+                    dataIndex: "store_id",
+                    key: "store_id",
                     render: (value: any, record: any) => {
                         return <Tooltip title={record?.path}>
                             {value}

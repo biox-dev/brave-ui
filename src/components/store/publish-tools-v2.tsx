@@ -13,6 +13,10 @@ const PublishToolsV2: FC<any> = ({ type, store, callback }) => {
     const [loading, setLoading] = useState(false)
     const [form] = Form.useForm()
     const message = useGlobalMessage()
+    // 组件业务标识同时就是其 store 的 StoreID。
+    const storeKey = type === "script"
+        ? (store?.component_id || store?.script_id || "")
+        : (store?.workflow_id || "")
 
     // const loadData = async () => {
     //     setLoading(true)
@@ -29,17 +33,16 @@ const PublishToolsV2: FC<any> = ({ type, store, callback }) => {
 
 
     useEffect(() => {
-        if (store?.store_id != "0") {
+        if (storeKey) {
             form.setFieldsValue(store)
-
         }
-    }, [store])
+    }, [store, storeKey])
 
     return <Card size="small"
         extra={<Space>
 
-            {store?.store_id!="0" && <Tag>
-                {store?.store_id}
+            {storeKey && <Tag>
+                {storeKey}
             </Tag>}
             <Tag>
                 {type}
@@ -77,8 +80,8 @@ const PublishToolsV2: FC<any> = ({ type, store, callback }) => {
             </Popconfirm>
            
 
-            {store?.store_id != "0" && <Button size="small" color="cyan" variant="solid" onClick={() => {
-                invoke.publishStore.open({store_id: store?.store_id}, {
+            {storeKey && <Button size="small" color="cyan" variant="solid" onClick={() => {
+                invoke.publishStore.open({store_id: storeKey}, {
                     footer: null,
                     width: 640,
                     title: "Publish Store"
