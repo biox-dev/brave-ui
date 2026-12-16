@@ -23,7 +23,6 @@ export interface StoreDetail {
 	store_id?: string;
 	store_type: string;
 	name?: string;
-	origin?: string;
 	status?: string;
 	store_path?: string;
 	category?: string;

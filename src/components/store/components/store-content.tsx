@@ -141,7 +141,7 @@ const StoreContent: FC<StoreContentProps> = ({
                             Stop
                         </Button>
                     )}
-                    {storeId && store?.store?.status === "done" && (
+                    {storeId && store?.store?.remote_url && (
                         <Popconfirm
                             title={`ReDownload ${store?.store?.name || storeId} ?`}
                             onConfirm={async () => {

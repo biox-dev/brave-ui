@@ -27,7 +27,6 @@ interface StorePageItem {
     store_id: string
     store_type?: StoreType
     name?: string
-    origin?: string
     status?: string
     path?: string
     store_path?: string
@@ -217,9 +216,8 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
                                 {item.description}
                             </span>
                         )}
-                        {(item.origin || item.category || tagList.length > 0) && (
+                        {(item.category || tagList.length > 0) && (
                             <Flex gap={4} wrap>
-                                {item.origin && <Tag color="blue" bordered={false} style={{ marginInlineEnd: 0 }}>{item.origin}</Tag>}
                                 {item.category && <Tag color="geekblue" bordered={false} style={{ marginInlineEnd: 0 }}>{item.category}</Tag>}
                                 {visibleTags.map((tag: any, index: number) => (
                                     <Tag key={`${tag}-${index}`} color={colors[index % colors.length]} bordered={false} style={{ marginInlineEnd: 0 }}>
@@ -296,9 +294,9 @@ const StorePages = forwardRef<any, any>(({ onOk, onCancel, storeType = "workflow
                             </Tooltip>
                         </Popconfirm>
                     )}
-                    {/* store 表已删除 url：能从上游拉取的只有远程下载的 store，
-                        本地发布（origin=local）没有上游，不展示 ReDownload。 */}
-                    {item?.origin !== "local" && (
+                    {/* 存在远程源（remote_url）时才展示 ReDownload；
+                        本地发布且未配置远程源的 store 没有上游，不展示。 */}
+                    {item?.remote_url && (
                         <Popconfirm
                             title={`ReDownload ${item?.name || item?.id} ?`}
                             onConfirm={async () => {
