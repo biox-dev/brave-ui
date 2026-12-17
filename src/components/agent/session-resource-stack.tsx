@@ -46,6 +46,7 @@ const SECTIONS: {
   { resourceType: 'analysis', view: 'analysisList' },
   { resourceType: 'analysis_node', view: 'analysisNodeList' },
   { resourceType: 'project_report', view: 'projectReport' },
+  { resourceType: 'file', view: 'sysFileBrowser' },
 ];
 
 /** 资源类型的展示名（编辑会话结果时展示全部可选分区）。 */
@@ -59,6 +60,7 @@ const RESOURCE_TYPE_LABELS: Record<
   analysis: { zh: '分析运行', en: 'Analysis runs' },
   analysis_node: { zh: '分析节点', en: 'Analysis nodes' },
   project_report: { zh: '项目报告', en: 'Reports' },
+  file: { zh: '会话文件', en: 'Session files' },
 };
 
 /** 全部可选资源类型（顺序与分区展示顺序一致）。 */

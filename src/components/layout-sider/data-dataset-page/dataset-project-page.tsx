@@ -39,7 +39,6 @@ import type {
   SharedDatasetItem,
 } from "@/api/data";
 import { invoke } from "@/core/ui-system/invokeV2";
-import { useUI } from "@/core/ui-system/useUI";
 import { useUIStore } from "@/core/ui-system/ui.store";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import {
@@ -764,7 +763,6 @@ const DatasetFilesPanel = ({
   onToggleCollapse,
 }: DatasetFilesPanelProps) => {
   const message = useGlobalMessage();
-  const { close: closeUI } = useUI();
   const navigate = useNavigate();
   const location = useLocation();
   // 当前是否在 Agent 会话页：是则点文件在右侧 MainTabs 打开标签，否则路由跳转。
@@ -903,24 +901,6 @@ const DatasetFilesPanel = ({
     }
   };
 
-  // 打开系统文件浏览器；当前数据集的 id 会一并传入，里面点「Add To」
-  // 直接把文件加到该数据集，不再弹数据集选择框。
-  const handleOpenSysFileBrowser = () => {
-    const id = invoke.sysFileBrowser.drawer(
-      {
-        type: "data",
-        path: "/",
-        defaultDatasetId: dataset.id,
-        onFileAdded: refresh,
-        onClose: () => {
-          closeUI(id);
-          refresh();
-        },
-      },
-      { width: 640, title: `System Files: ${datasetLabel(dataset)}` }
-    );
-  };
-
   const columns: ColumnsType<DatasetFileItem> = [
     {
       title: "File",
@@ -1054,14 +1034,6 @@ const DatasetFilesPanel = ({
             parentId={currentParentId}
             onUploaded={refresh}
           />
-          <Tooltip title="System Files">
-            <Button
-              type="text"
-              size="small"
-              icon={<FolderOpenOutlined />}
-              onClick={handleOpenSysFileBrowser}
-            />
-          </Tooltip>
           <Tooltip title="Refresh">
             <Button
               type="text"

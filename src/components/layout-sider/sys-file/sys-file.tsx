@@ -37,6 +37,8 @@
 import React, { FC, useEffect, useRef, useState } from "react";
 import { Breadcrumb, Button, Input, List, Popconfirm, Tooltip, message } from "antd";
 import { useNavigate } from "react-router";
+import SiderPanelLayout from "../common/sider-panel-layout";
+import { useI18n } from "@/hooks/useI18n";
 const { Search } = Input
 type FileItem = {
     name: string;
@@ -63,10 +65,29 @@ const joinPath = (basePath: string, name: string) => {
 
 
 
+export interface SysFileBrowserProps {
+    /** 兼容旧调用方；会话文件始终以 Session.WorkingDir 为根目录，不再按 type 切换。 */
+    type?: string;
+    path?: string;
+    /** 当前会话 ID：列出 Session.WorkingDir 下的文件。 */
+    sessionId?: string;
+    defaultDatasetId?: string;
+    onSelectFile?: (file: any) => void;
+    onFileAdded?: () => void;
+    onClose?: () => void;
+    /** 纵向堆叠布局注入的折叠态：折叠时仅保留标题栏。 */
+    collapsed?: boolean;
+    /** 点击标题栏时切换折叠态。 */
+    onToggleCollapse?: () => void;
+    /** 允许 ViewResolver 透传额外属性（例如 view_mode）。 */
+    [key: string]: unknown;
+}
+
 // path="/" type="data"
 
-const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSelectFile, onFileAdded, onClose }) => {
+const SysFileBrowser: FC<SysFileBrowserProps> = ({ type="data", path="/", sessionId, defaultDatasetId, onSelectFile, onFileAdded, onClose, collapsed = false, onToggleCollapse }) => {
     const navigate = useNavigate()
+    const { locale } = useI18n()
     const [files, setFiles] = useState<FileItem[]>([])
     const [currentPath, setCurrentPath] = useState(path)
     const [keyword, setKeyword] = useState("")
@@ -85,13 +106,19 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
         pageNum: number = page,
         append: boolean = false
     ) => {
+        if (!sessionId) {
+            setFiles([])
+            setTotal(0)
+            setCurrentPath(pathVal)
+            return
+        }
         try {
             setLoading(true)
-            const res = await http.get(`/file/list-project-dir`, {
+            const res = await http.get(`/file/list-session-dir`, {
                 params: {
+                    session_id: sessionId,
                     path: pathVal,
                     keyword: keywordVal,
-                    type: type,
                     page: pageNum,
                     limit,
                 },
@@ -131,8 +158,10 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
     }, [currentPath, keyword, page, loading, hasMore, files.length])
 
     useEffect(() => {
-        loadFiles(path)
-    }, [path, project, type])
+        if (!collapsed) {
+            loadFiles(path)
+        }
+    }, [path, project, type, sessionId, collapsed])
 
     const handleNavigate = (name: string) => {
         loadFiles(joinPath(currentPath, name), "", 1)
@@ -158,6 +187,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
             await http.post("/file/create-dir", {
                 path: targetPath,
                 type,
+                session_id: sessionId,
             })
             messageApi.success("Folder created")
             loadFiles(currentPath, keyword, 1)
@@ -178,6 +208,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                 content: "",
                 overwrite: false,
                 type,
+                session_id: sessionId,
             })
             messageApi.success("File created")
             loadFiles(currentPath, keyword, 1)
@@ -191,6 +222,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
             await http.post("/file/delete", {
                 path: joinPath(currentPath, file.name),
                 type,
+                session_id: sessionId,
             })
             messageApi.success("Deleted")
             loadFiles(currentPath, keyword, 1)
@@ -210,6 +242,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                 target_path: joinPath(currentPath, nextName),
                 overwrite: false,
                 type,
+                session_id: sessionId,
             })
             messageApi.success("Renamed")
             loadFiles(currentPath, keyword, 1)
@@ -231,6 +264,9 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
         formData.append("file", file)
         formData.append("path", currentPath)
         formData.append("type", type)
+        if (sessionId) {
+            formData.append("session_id", sessionId)
+        }
         try {
             await http.post("/file/upload", formData, {
                 headers: { "Content-Type": "multipart/form-data" },
@@ -246,7 +282,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
 
     const handleSelectFile = (file: FileItem) => {
         const path = joinPath(currentPath, file.name)
-        onSelectFile({
+        onSelectFile?.({
             path: path,
             file: file.name,
             type: type
@@ -262,11 +298,16 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
     }
 
     const handleAddToDataset = async (file: FileItem) => {
-        const filePath = joinPath(currentPath, file.name)
-        if (!filePath) {
+        const sessionRelativePath = joinPath(currentPath, file.name)
+        if (!sessionRelativePath) {
             messageApi.error("Invalid file path")
             return
         }
+        // 会话文件位于 <projectDir>/sessions/<sessionID>/ 下，AddFileToDataset 的
+        // source=data 路径相对于项目数据目录，因此这里拼上 sessions/<sessionID> 前缀。
+        const filePath = sessionId
+            ? `/sessions/${sessionId}${sessionRelativePath}`
+            : sessionRelativePath
         try {
             // 调用方已指定数据集（例如从该数据集的文件页打开）时跳过选择数据集。
             let datasetId = defaultDatasetId
@@ -304,12 +345,13 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
     const pathSegments = currentPath.split("/").filter(Boolean)
 
     return (
-        <div className="project-report-panel">
-            <div className="project-report-panel-header">
-                <Tooltip title={dir}>
-                    <span className="project-report-panel-title">Files</span>
-                </Tooltip>
-                <div className="project-report-panel-actions">
+        <SiderPanelLayout
+            title={<Tooltip title={dir}>{locale === 'en_US' ? 'Session files' : '会话文件'}</Tooltip>}
+            titleExtra={total > 0 ? <span className="sider-panel-count">{total}</span> : undefined}
+            collapsed={collapsed}
+            onToggleCollapse={onToggleCollapse}
+            actions={(
+                <>
                     {onClose && (
                         <Tooltip title="Close">
                             <Button type="text" size="small" icon={<CloseOutlined />} onClick={onClose} />
@@ -343,11 +385,9 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                             onClick={() => loadFiles(currentPath)}
                         />
                     </Tooltip>
-                </div>
-            </div>
-
-            <div className="project-report-panel-body" style={{ padding: "4px 8px" }}>
-                {messageContextHolder}
+                </>
+            )}
+            subHeader={(
                 <Breadcrumb style={{ marginBottom: 4 }}>
                     <Breadcrumb.Item>
                         <a onClick={() => loadFiles("/")}>root</a>
@@ -365,7 +405,10 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                         </Breadcrumb.Item>
                     ))}
                 </Breadcrumb>
-
+            )}
+        >
+            <div style={{ padding: "4px 8px" }}>
+                {messageContextHolder}
                 <Search
                     placeholder="Search file name"
                     enterButton="Search"
@@ -469,7 +512,7 @@ const SysFileBrowser: FC<any> = ({ type="data", path="/", defaultDatasetId, onSe
                     </div>
                 )}
             </div>
-        </div>
+        </SiderPanelLayout>
     )
 }
 

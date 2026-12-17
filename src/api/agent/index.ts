@@ -450,7 +450,8 @@ export type AgentSessionResourceType =
   | "analysis_node"
   | "analysis"
   | "project_report"
-  | "plan";
+  | "plan"
+  | "file";
 
 // 获取单个 Agent 任务。
 export const getAgentTaskApi = (id: string) => {
