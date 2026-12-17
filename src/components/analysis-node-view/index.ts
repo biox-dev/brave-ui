@@ -23,6 +23,8 @@ const analysisNodeViewLoaders = {
     nodeScriptFile: () => import("./components/node-script-file"),
     // 节点指纹对比（数据库值 vs 重新计算值 + diff）。
     nodeFingerprint: () => import("./components/node-fingerprint"),
+    // 分析流程下全部节点三个文件的缓存状态列表（invoke.analysisCacheStatus 打开）。
+    analysisCacheStatus: () => import("./components/analysis-cache-status"),
     selectFileRole: () => import("./components/select-file-role"),
     createCommandNode: () => import("./components/create-command-node-form"),
 };

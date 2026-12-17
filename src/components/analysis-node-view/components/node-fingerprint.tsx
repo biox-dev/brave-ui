@@ -1,7 +1,12 @@
 import { Alert, Button, Flex, Skeleton, Space, Tag, Typography } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { FC, useCallback, useEffect, useState } from "react";
-import { getAnalysisNodeFingerprintApi, type AnalysisNodeFingerprintResponse } from "@/api/analysis";
+import {
+	getAnalysisNodeFingerprintApi,
+	setAnalysisNodeCacheApi,
+	type AnalysisNodeFingerprintResponse,
+} from "@/api/analysis";
+import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 
 export interface NodeFingerprintProps {
 	/** Analysis node DB primary key (AnalysisNode.id). */
@@ -35,8 +40,10 @@ const HashCompare: FC<HashCompareProps> = ({ title, dbValue, computedValue, chan
 );
 
 const NodeFingerprint: FC<NodeFingerprintProps> = ({ analysis_node_id, node_name, close }) => {
+	const message = useGlobalMessage();
 	const [data, setData] = useState<AnalysisNodeFingerprintResponse>();
 	const [loading, setLoading] = useState(false);
+	const [cacheLoading, setCacheLoading] = useState(false);
 	const [error, setError] = useState("");
 
 	const load = useCallback(async () => {
@@ -63,11 +70,39 @@ const NodeFingerprint: FC<NodeFingerprintProps> = ({ analysis_node_id, node_name
 
 	const changed = Boolean(data && (data.script_changed || data.params_changed || data.io_schema_changed));
 
+	const handleToggleCache = useCallback(async () => {
+		if (!analysis_node_id) {
+			return;
+		}
+		// 指纹不一致时把当前计算结果写入数据库（缓存生效）；一致时清空摘要（缓存失效）。
+		const cache = changed;
+		setCacheLoading(true);
+		try {
+			await setAnalysisNodeCacheApi(analysis_node_id, cache);
+			message.success(cache ? "Node cache updated" : "Node cache invalidated");
+			await load();
+		} catch (err: any) {
+			message.error(err?.message || "Failed to update node cache");
+		} finally {
+			setCacheLoading(false);
+		}
+	}, [analysis_node_id, changed, load, message]);
+
 	return (
 		<Flex vertical gap={12}>
 			<Flex justify="space-between" align="center" gap={12} wrap>
 				<Typography.Text strong>{node_name || `Node ${analysis_node_id || ""}`}</Typography.Text>
 				<Space>
+					<Button
+						size="small"
+						type={changed ? "primary" : "default"}
+						danger={!changed}
+						loading={cacheLoading}
+						disabled={!analysis_node_id || !data}
+						onClick={() => void handleToggleCache()}
+					>
+						{changed ? "Cache Node" : "Invalidate Cache"}
+					</Button>
 					<Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>
 						Reload
 					</Button>

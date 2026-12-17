@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Button, Tooltip } from 'antd';
-import { ControlOutlined } from '@ant-design/icons';
+import { Button, Space, Tooltip } from 'antd';
+import { ControlOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import ViewResolver from '@/core/ui-renderer/ViewResolver';
 import PanelLayout from '@/components/common/panel-layout';
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from '@/components/edit-params/params-panel';
+import { invoke } from '@/core/ui-system/invokeV2';
 
 /**
  * 分析视图布局容器：统一输出「标题栏 + 内容 + 右侧参数面板」的页面骨架，
@@ -35,17 +36,34 @@ const AnalysisViewLayout = ({ operatePipeline, analysisId, component, panelView,
             className="analysis-report-page page-flat"
             title={title ?? "Analysis Report"}
             extra={
-                <Tooltip title={paramsOpen ? "Hide parameters panel" : "Show parameters panel"}>
-                    <Button
-                        size="small"
-                        icon={<ControlOutlined />}
-                        type={paramsOpen ? "primary" : "default"}
-                        disabled={!analysisId}
-                        onClick={() => setParamsOpen((prev) => !prev)}
-                    >
-                        Parameters
-                    </Button>
-                </Tooltip>
+                <Space size="small">
+                    <Tooltip title="View cache status of all analysis nodes">
+                        <Button
+                            size="small"
+                            icon={<ThunderboltOutlined />}
+                            disabled={!analysisId}
+                            onClick={() =>
+                                invoke.analysisCacheStatus.open(
+                                    { analysis_id: String(analysisId) },
+                                    { title: "Node Cache Status", width: 1100, footer: null }
+                                )
+                            }
+                        >
+                            Cache Status
+                        </Button>
+                    </Tooltip>
+                    <Tooltip title={paramsOpen ? "Hide parameters panel" : "Show parameters panel"}>
+                        <Button
+                            size="small"
+                            icon={<ControlOutlined />}
+                            type={paramsOpen ? "primary" : "default"}
+                            disabled={!analysisId}
+                            onClick={() => setParamsOpen((prev) => !prev)}
+                        >
+                            Parameters
+                        </Button>
+                    </Tooltip>
+                </Space>
             }
         >
             <div style={{ marginTop: "0.5rem", marginBottom: "0.5rem" }}>

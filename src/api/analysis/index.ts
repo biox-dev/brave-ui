@@ -102,6 +102,79 @@ export const getAnalysisNodeFingerprintApi = (analysisNodeId: string) => {
 	);
 };
 
+export interface AnalysisNodeCacheResponse {
+	analysis_node_id: string;
+	cached: boolean;
+	script_md5: string;
+	params_md5: string;
+	io_schema_md5: string;
+}
+
+export interface AnalysisNodesCacheResponse {
+	analysis_id: string;
+	cached: boolean;
+	total: number;
+	updated: number;
+	nodes: AnalysisNodeCacheResponse[];
+}
+
+/**
+ * 手动设置单个节点缓存：cache=true 写入三个摘要，cache=false 清空三个摘要使缓存失效。
+ */
+export const setAnalysisNodeCacheApi = (analysisNodeId: string, cache: boolean) => {
+	return http.post<AnalysisNodeCacheResponse>(
+		`/analysis/${encodeURIComponent(analysisNodeId)}/cache`,
+		{ cache }
+	);
+};
+
+/** 节点较多时批量计算指纹可能较慢，单独放宽该请求的超时时间。 */
+const ANALYSIS_BATCH_CACHE_TIMEOUT = 10 * 60 * 1000;
+
+/**
+ * 手动设置分析流程下所有节点缓存：cache=true 写入三个摘要，cache=false 清空三个摘要。
+ */
+export const setAnalysisNodesCacheApi = (analysisId: string, cache: boolean) => {
+	return http.post<AnalysisNodesCacheResponse>(
+		`/analysis/workflow/${encodeURIComponent(analysisId)}/cache`,
+		{ cache },
+		{ timeout: ANALYSIS_BATCH_CACHE_TIMEOUT }
+	);
+};
+
+export interface AnalysisNodeFingerprintListItem {
+	analysis_node_id: string;
+	node_id: string;
+	name: string;
+	status: string;
+	db_script_md5: string;
+	computed_script_md5: string;
+	script_changed: boolean;
+	db_params_md5: string;
+	computed_params_md5: string;
+	params_changed: boolean;
+	db_io_schema_md5: string;
+	computed_io_schema_md5: string;
+	io_schema_changed: boolean;
+	error?: string;
+}
+
+export interface AnalysisNodesFingerprintResponse {
+	analysis_id: string;
+	total: number;
+	list: AnalysisNodeFingerprintListItem[];
+}
+
+/**
+ * 查看分析流程下所有节点三个文件的缓存情况（列表返回）。
+ */
+export const listAnalysisNodesFingerprintApi = (analysisId: string) => {
+	return http.get<AnalysisNodesFingerprintResponse>(
+		`/analysis/workflow/${encodeURIComponent(analysisId)}/fingerprint`,
+		{ timeout: ANALYSIS_BATCH_CACHE_TIMEOUT }
+	);
+};
+
 /**
  * 手动创建命令型分析节点（无脚本）。
  *
