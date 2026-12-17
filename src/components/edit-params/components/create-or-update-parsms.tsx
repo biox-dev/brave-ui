@@ -351,6 +351,7 @@ const CreateOrUpdateParsms: FC<any> = ({ form, showCreate = false,
                         options={[
                             { value: "dag", label: "dag" },
                             { value: "dynamic", label: "dynamic" },
+                            { value: "dynamic2", label: "dynamic2" },
                             { value: "dataflow", label: "dataflow" },
                         ]}
                     />
