@@ -21,6 +21,8 @@ const analysisNodeViewLoaders = {
     nodeCommand: () => import("./components/node-command"),
     // 节点脚本文件（main.sh / main.R / main.py，对应 AnalysisNode.ScriptFile()）查看 / 编辑。
     nodeScriptFile: () => import("./components/node-script-file"),
+    // 节点指纹对比（数据库值 vs 重新计算值 + diff）。
+    nodeFingerprint: () => import("./components/node-fingerprint"),
     selectFileRole: () => import("./components/select-file-role"),
     createCommandNode: () => import("./components/create-command-node-form"),
 };

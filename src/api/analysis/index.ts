@@ -83,6 +83,25 @@ export const deleteAnalysisNodeApi = (analysisNodeId: string) => {
 	return http.post<{ message: string }>(`/analysis/node/delete/${encodeURIComponent(analysisNodeId)}`);
 };
 
+export interface AnalysisNodeFingerprintResponse {
+	analysis_node_id: string;
+	db_script_md5: string;
+	computed_script_md5: string;
+	script_changed: boolean;
+	db_params_md5: string;
+	computed_params_md5: string;
+	params_changed: boolean;
+	db_io_schema_md5: string;
+	computed_io_schema_md5: string;
+	io_schema_changed: boolean;
+}
+
+export const getAnalysisNodeFingerprintApi = (analysisNodeId: string) => {
+	return http.get<AnalysisNodeFingerprintResponse>(
+		`/analysis/${encodeURIComponent(analysisNodeId)}/fingerprint`
+	);
+};
+
 /**
  * 手动创建命令型分析节点（无脚本）。
  *

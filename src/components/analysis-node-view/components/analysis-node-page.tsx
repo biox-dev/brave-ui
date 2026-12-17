@@ -13,6 +13,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime, formatRunDuration } from "@/utils/time";
 import { http } from "@/api/client/http";
 import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
+import { invoke } from "@/core/ui-system/invokeV2";
 
 const { Text } = Typography;
 
@@ -155,7 +156,7 @@ const AnalysisNodePage = ({
 			title: "action",
 			key: "action",
 			fixed: "right",
-			width: 200,
+			width: 230,
 			render: (_: unknown, record) => (
 				<Space size="small">
 					{/* 把节点作为 @analysis_node:<id> 引用插进 Agent 输入框（Agent 侧用 get_analysis_node 解析）。 */}
@@ -167,6 +168,22 @@ const AnalysisNodePage = ({
 					<Button type="link" size="small" onClick={() => {
 						setAnalysisNodeId(record.id)
 					}}>View</Button>
+					<Button
+						type="link"
+						size="small"
+						onClick={() =>
+							invoke.nodeFingerprint.open(
+								{ analysis_node_id: record.id, node_name: record.name },
+								{
+									title: `Fingerprint - ${record.name || record.analysis_node_id || record.id}`,
+									width: 900,
+									footer: null,
+								}
+							)
+						}
+					>
+						Fingerprint
+					</Button>
 					<Popconfirm
 						title="Delete analysis node"
 						description="Are you sure you want to delete this analysis node?"
