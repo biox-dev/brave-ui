@@ -33,10 +33,14 @@ const CreateOrUpdateParsms: FC<any> = ({ form, showCreate = false,
     // 显式目标参数（参数面板会传入）：不传时回退到 RenderProvider 的全局上下文，
     // 兼容其它直接使用本组件的页面（分析编辑弹窗、软件分析面板等）。
     analysisId, analysisNodeId, isScriptTarget, formStatus, setFormStatus,
-    setAnalysisId, setAnalysisNodeId }) => {
+    setAnalysisId, setAnalysisNodeId, schedulerMode }) => {
     const { modals, openModals, closeModals } = useModals(["paramsView", "bioDatabases"]);
     const [loading, setLoading] = useState<boolean>(false)
-    const [scheduler, setScheduler] = useState<string>("dynamic")
+    // 由 edit-params-v2 返回的 analysis.scheduler_mode 回填；未提供时沿用默认调度器。
+    const [scheduler, setScheduler] = useState<string>(schedulerMode || "dynamic")
+    useEffect(() => {
+        setScheduler(schedulerMode || "dynamic")
+    }, [schedulerMode])
     const messageApi = useGlobalMessage()
     const { project } = useSelector((state: any) => state.user);
     const renderStore = useStoreRender() ?? {}

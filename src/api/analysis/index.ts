@@ -10,6 +10,7 @@ export type EditParamsV2Response = {
 	cache_type: number;
 	status: string;
 	server_status: string;
+	scheduler_mode?: string;
 	request_param: Record<string, unknown>;
 	analysis_result: Record<string, unknown>;
 	formJson: unknown[];

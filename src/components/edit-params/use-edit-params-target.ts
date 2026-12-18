@@ -56,6 +56,8 @@ export type EditParamsData = {
     nodeName?: string
     cacheType?: any
     status?: any
+    /** 分析当前持久化的调度器（analysis.scheduler_mode），仅分析目标返回。 */
+    schedulerMode?: string
 }
 
 const loadTarget = async (target: EditParamsTarget): Promise<EditParamsData> => {
@@ -71,6 +73,7 @@ const loadTarget = async (target: EditParamsTarget): Promise<EditParamsData> => 
                 dataMap: { ...resp.data.analysis_result },
                 formJson: resp.data.formJson,
                 status: resp.data.status ?? null,
+                schedulerMode: resp.data.scheduler_mode,
             }
         }
         case "analysisNode": {
