@@ -37,7 +37,7 @@ const CreateOrUpdateParsms: FC<any> = ({ form, showCreate = false,
     const { modals, openModals, closeModals } = useModals(["paramsView", "bioDatabases"]);
     const [loading, setLoading] = useState<boolean>(false)
     // 由 edit-params-v2 返回的 analysis.scheduler_mode 回填；未提供时沿用默认调度器。
-    const [scheduler, setScheduler] = useState<string>(schedulerMode || "dynamic")
+    const [scheduler, setScheduler] = useState<string>(schedulerMode || "dynamic2")
     useEffect(() => {
         setScheduler(schedulerMode || "dynamic")
     }, [schedulerMode])
