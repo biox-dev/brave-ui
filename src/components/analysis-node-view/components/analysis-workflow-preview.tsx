@@ -13,6 +13,10 @@ type AnalysisWorkflowPreviewProps = {
     loading?: boolean
     /** 画布高度；快照面板嵌在侧栏里，默认比编辑页更紧凑。 */
     height?: number | string
+    /** 点击节点回调（节点 data，包含 script_db_id）。 */
+    onNodeClick?: (data: any) => void
+    /** 高亮当前筛选到的脚本节点。 */
+    activeScriptDbId?: string
 }
 
 /**
@@ -26,6 +30,8 @@ const AnalysisWorkflowPreview: FC<AnalysisWorkflowPreviewProps> = ({
     dag,
     loading = false,
     height = "clamp(260px, 42vh, 460px)",
+    onNodeClick,
+    activeScriptDbId,
 }) => {
     const { locale } = useI18n()
     const zh = locale !== "en_US"
@@ -61,6 +67,8 @@ const AnalysisWorkflowPreview: FC<AnalysisWorkflowPreviewProps> = ({
             // 侧栏里的运行态预览默认收起端口，只保留 IN/OUT 数量，节点更紧凑。
             collapsePorts
             height={height}
+            onNodeClick={onNodeClick}
+            activeScriptDbId={activeScriptDbId}
         />
     </Spin>
 }

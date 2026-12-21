@@ -33,7 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
 const EVENT_REFRESH_DEBOUNCE_MS = 300;
 
 
-const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
+const AnalysisNodeSnapshot: FC<any> = ({ analysis_id, onSelectScriptNode, selectedScriptDbId }) => {
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const { locale } = useI18n()
@@ -198,7 +198,15 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id }) => {
                             </Typography.Text>
                         ) : null}
                     </div>
-                    <AnalysisWorkflowPreview dag={data.dag_definition} />
+                    <AnalysisWorkflowPreview
+                        dag={data.dag_definition}
+                        activeScriptDbId={selectedScriptDbId}
+                        onNodeClick={(nodeData: any) => {
+                            const scriptDbId = nodeData?.script_db_id
+                            if (!scriptDbId) return
+                            onSelectScriptNode?.(String(scriptDbId))
+                        }}
+                    />
                 </>
             ) : null}
         </Spin>

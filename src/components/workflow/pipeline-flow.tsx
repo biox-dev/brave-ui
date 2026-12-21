@@ -133,6 +133,8 @@ export default function App({
   readOnly = false,
   height = '60vh',
   collapsePorts = false,
+  onNodeClick,
+  activeScriptDbId,
 }: {
   nodes: Node[];
   edges: Edge[];
@@ -147,6 +149,10 @@ export default function App({
    * 端口标签隐藏（Handle 仍保留，边不会断），可点击节点上的 Ports 按钮展开。
    */
   collapsePorts?: boolean;
+  /** 点击节点回调（传入节点 data），用于只读预览里按节点筛选等交互。 */
+  onNodeClick?: (data: any) => void;
+  /** 高亮当前筛选到的脚本节点。 */
+  activeScriptDbId?: string;
 }) {
   const { token } = theme.useToken();
   const isDark = token.colorBgBase === '#000';
@@ -228,13 +234,17 @@ export default function App({
     return () => window.removeEventListener('keydown', handleDeleteKey);
   }, [deleteSelectedElements, readOnly]);
 
-  // 只读 / 端口折叠都通过 data 透传给节点，节点内部据此调整渲染。
+  // 只读 / 端口折叠 / 点击回调 / 高亮都通过 data 透传给节点，节点内部据此调整渲染。
   const displayNodes = useMemo(
     () => nodes.map((node: any) => {
       const data = node?.data || {};
       const needsReadOnly = readOnly && !data.readOnly;
       const needsCollapsePorts = collapsePorts && data.collapsePorts === undefined;
-      if (!needsReadOnly && !needsCollapsePorts) {
+      const needsNodeClick = Boolean(onNodeClick) && data.onNodeClick !== onNodeClick;
+      const isActive = Boolean(activeScriptDbId)
+        && String(data.script_db_id ?? '') === String(activeScriptDbId);
+      const needsActive = isActive !== Boolean(data.activeScript);
+      if (!needsReadOnly && !needsCollapsePorts && !needsNodeClick && !needsActive) {
         return node;
       }
       return {
@@ -243,10 +253,12 @@ export default function App({
           ...data,
           ...(needsReadOnly ? { readOnly: true } : {}),
           ...(needsCollapsePorts ? { collapsePorts: true } : {}),
+          ...(needsNodeClick ? { onNodeClick } : {}),
+          ...(needsActive ? { activeScript: isActive } : {}),
         },
       };
     }),
-    [nodes, readOnly, collapsePorts],
+    [nodes, readOnly, collapsePorts, onNodeClick, activeScriptDbId],
   );
 
   // const loadData = async () => {
@@ -361,6 +373,13 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
     : Math.max(inputs.length, outputs.length) * PORT_ROW_HEIGHT + 4;
   const portTop = (index: number) => (portsCollapsed ? 2 : 16 + index * PORT_ROW_HEIGHT);
 
+  // 点击回调：只读预览时 React Flow 会把节点容器设为 pointer-events:none，
+  // 这里在节点根元素上恢复可点击，用于点击节点筛选等交互。
+  const nodeClickHandler = typeof data.onNodeClick === 'function'
+    ? data.onNodeClick
+    : undefined;
+  const activeScript = Boolean(data.activeScript);
+
   // 运行态预览（RuntimeSnapshot 注入）：展示该节点下每个状态的 job 数量。
   const runtime = data.runtime as WorkflowVisRuntime | undefined;
   const runtimeCounts = runtime?.status_count || {};
@@ -378,6 +397,7 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
 
   return (
     <div
+      onClick={nodeClickHandler ? () => nodeClickHandler(data) : undefined}
       style={{
         background: cardBg,
         color: titleColor,
@@ -385,10 +405,14 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
         borderRadius: 10,
         minWidth: NODE_MIN_WIDTH,
         position: 'relative',
-        border: `1px solid ${baseBorder}`,
-        boxShadow: selected
-          ? `0 0 0 1px ${token.colorPrimaryBorder}, inset 3px 0 0 0 ${accentColor}`
-          : `${isDark ? '0 1px 3px rgba(0, 0, 0, 0.4)' : '0 1px 3px rgba(0, 0, 0, 0.08)'}, inset 3px 0 0 0 ${accentColor}`,
+        cursor: nodeClickHandler ? 'pointer' : undefined,
+        pointerEvents: nodeClickHandler ? 'auto' : undefined,
+        border: `1px solid ${activeScript ? token.colorPrimary : baseBorder}`,
+        boxShadow: activeScript
+          ? `0 0 0 2px ${token.colorPrimaryBorder}, inset 3px 0 0 0 ${accentColor}`
+          : selected
+            ? `0 0 0 1px ${token.colorPrimaryBorder}, inset 3px 0 0 0 ${accentColor}`
+            : `${isDark ? '0 1px 3px rgba(0, 0, 0, 0.4)' : '0 1px 3px rgba(0, 0, 0, 0.08)'}, inset 3px 0 0 0 ${accentColor}`,
       }}
     >
       <div
@@ -479,7 +503,12 @@ export const CustomNode = memo(({ data, selected, isConnectable }: any) => {
               e.preventDefault();
               e.stopPropagation();
             }}
-            onClick={() => setPortsExpanded((prev) => !prev)}
+            onClick={(e) => {
+              // 展开端口不触发节点点击（例如快照预览里点击节点筛选脚本）。
+              e.preventDefault();
+              e.stopPropagation();
+              setPortsExpanded((prev) => !prev);
+            }}
             icon={portsExpanded ? <UpOutlined /> : <DownOutlined />}
             style={{
               marginInlineStart: 'auto',

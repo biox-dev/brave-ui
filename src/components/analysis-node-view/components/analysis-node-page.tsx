@@ -25,6 +25,8 @@ export interface AnalysisNodePageProps {
 	onOk?: (node: AnalysisNodeItem) => void;
 	onCancel?: () => void;
 	close?: () => void;
+	/** 删除顶部的脚本筛选 tag 时回调，由父组件清空筛选。 */
+	onClearScriptFilter?: () => void;
 }
 
 const normalizeText = (value?: string) => {
@@ -69,6 +71,7 @@ const AnalysisNodePage = ({
 	onOk,
 	onCancel,
 	close,
+	onClearScriptFilter,
 }: AnalysisNodePageProps) => {
 	const [selectedId, setSelectedID] = useState<string>();
 	// 跨页多选：运行目标保存在组件状态里，翻页后仍然保留（data 只包含当前页数据）。
@@ -463,6 +466,21 @@ const AnalysisNodePage = ({
 
 				{error ? (
 					<Alert type="error" showIcon message="Failed to load analysis nodes" style={{ marginBottom: 12 }} />
+				) : null}
+
+				{script_id ? (
+					<div style={{ marginBottom: 8 }}>
+						<Tag
+							color="blue"
+							closable
+							onClose={(event) => {
+								event.preventDefault();
+								onClearScriptFilter?.();
+							}}
+						>
+							Script: {script_id}
+						</Tag>
+					</div>
 				) : null}
 
 				<Table<AnalysisNodeItem>
