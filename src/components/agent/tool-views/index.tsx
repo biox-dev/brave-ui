@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import GenericToolView from './generic-view';
-import TerminalExecView from './terminal-exec-view';
+import ExecView from './exec-view';
 import type { ToolCallViewComponent, ToolCallViewContext } from './types';
 import { asJsonRecord, readString } from './utils';
 
@@ -11,25 +11,25 @@ import { asJsonRecord, readString } from './utils';
  * `GenericToolView`（Input / Output 两段 JSON / 正文），因此这里始终可以为空或只登记部分工具。
  */
 const TOOL_VIEWS: Record<string, ToolCallViewComponent> = {
-  terminal_exec: TerminalExecView,
+  exec: ExecView,
 };
 
 /**
  * 每次调用可选的「一行预览」构造器，用于聊天里的 Tool Call 行。
  *
- * 例如 terminal_exec 显示命令首行，让用户不必点开详情就能看出执行了什么。
+ * 例如 exec 显示命令首行，让用户不必点开详情就能看出执行了什么。
  */
 const TOOL_PREVIEWS: Record<
   string,
   (input: Record<string, unknown> | null) => string | undefined
 > = {
-  terminal_exec: (input) => {
+  exec: (input) => {
     const command = (readString(input, 'command') ?? '').trim();
     return command.split('\n').find((line) => line.trim() !== '')?.trim();
   },
 };
 
-/** 工具名归一化：兼容 `builtin:terminal_exec`、`terminal_exec` 等写法。 */
+/** 工具名归一化：兼容 `builtin:exec`、`exec` 等写法。 */
 function normalizeToolName(name?: string): string {
   const trimmed = (name ?? '').trim().toLowerCase();
   if (!trimmed) return '';

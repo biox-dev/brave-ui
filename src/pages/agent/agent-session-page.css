@@ -62,6 +62,30 @@
   text-overflow: ellipsis;
 }
 
+/* 会话默认容器模板：点击可切换，紧随标题，空间不足时省略。 */
+.agent-session-header-template.ant-btn {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 260px;
+  height: 24px;
+  padding: 0 4px;
+  color: var(--sharp-text-secondary, #8c8c8c);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.agent-session-header-template.ant-btn:hover {
+  color: var(--sharp-text);
+}
+
+.agent-session-header-template-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .agent-session-header-actions {
   display: flex;
   flex: 0 0 auto;

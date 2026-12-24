@@ -1,17 +1,22 @@
-import { FC, useCallback, useLayoutEffect, useMemo } from 'react';
-import { Button, Empty } from 'antd';
-import { LeftOutlined, UserOutlined } from '@ant-design/icons';
+import { FC, useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { Button, Empty, Tooltip } from 'antd';
+import { ContainerOutlined, LeftOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router';
 import AgentChat from '@/components/agent/agent-chat';
 import SessionResourceStack from '@/components/agent/session-resource-stack';
 
+import type { ContainerTemplateItem } from '@/api/container';
+import { updateAgentSessionContainerTemplateApi } from '@/api/agent';
 import { useSiderStackCollapsed } from '@/components/layout-sider/use-sider-stack-collapsed';
 import SplitWorkspace from '@/layout/components/SplitWorkspace';
 import MainTabs from '@/layout/components/MainTabs';
 import BorderlessCard from '@/components/common/borderless-card';
 import ViewResolver from '@/core/ui-renderer/ViewResolver';
+import { invoke } from '@/core/ui-system/invokeV2';
+import { useGlobalMessage } from '@/hooks/useGlobalMessage';
 import { useI18n } from '@/hooks/useI18n';
 import {
+  setAgentSessionContainerTemplateName,
   useAgentConversationStore,
 } from '@/components/agent/agent-conversation-store';
 import {
@@ -49,7 +54,9 @@ const AgentSessionPage: FC = () => {
   const { sessionId } = useParams<{ sessionId?: string }>();
   const navigate = useNavigate();
   const { locale } = useI18n();
+  const message = useGlobalMessage();
   const workspace = useAgentWorkspace(sessionId);
+  const [changingContainerTemplate, setChangingContainerTemplate] = useState(false);
   // New Chat（无会话）使用独立的 `__new__` 工作区：右侧标签照常渲染（列表里的资源也在 MainTabs 打开），
   // 会话创建后由 handleConversationChange 复制到新会话，标签不会凭空消失。
   const isNewChat = !sessionId;
@@ -74,6 +81,9 @@ const AgentSessionPage: FC = () => {
   const conversations = useAgentConversationStore((state) => state.conversations);
   const conversationTitles = useAgentConversationStore((state) => state.titles);
   const conversationParticipants = useAgentConversationStore((state) => state.participants);
+  const conversationTemplateNames = useAgentConversationStore(
+    (state) => state.containerTemplateNames,
+  );
   const sessionTitle = useMemo(() => {
     if (!sessionId) {
       return locale === 'en_US' ? 'New Chat' : '新建会话';
@@ -86,6 +96,11 @@ const AgentSessionPage: FC = () => {
 
   // 使用过该会话的用户名：直接展示详情接口返回的 users，不做过滤 / 去重 / 兜底。
   const sessionUsernames = sessionId ? conversationParticipants[sessionId] ?? [] : [];
+
+  // 会话默认容器模板展示名：由详情接口按 container_template_id 回填。
+  const sessionTemplateName = sessionId
+    ? (conversationTemplateNames[sessionId] ?? '').trim()
+    : '';
 
   // 右侧堆叠面板整体折叠（持久化）：折叠后仍保留 DOM 与滚动位置。
   // 折叠按钮不在分隔条上（SplitWorkspace 的 showRightToggle=false），而是放在 header，
@@ -116,6 +131,46 @@ const AgentSessionPage: FC = () => {
     closeAllAgentWorkspaceTabs(sessionId);
   }, [sessionId]);
 
+  // 手动切换会话默认容器模板：复用容器模板选择器，点击条目即回传并更新会话。
+  const handleSelectContainerTemplate = useCallback(async () => {
+    if (!sessionId || changingContainerTemplate) {
+      return;
+    }
+    let selected: ContainerTemplateItem | undefined;
+    try {
+      selected = (await invoke.containerTemplatePage.openAsync(
+        { selectOnClick: true },
+        {
+          title: locale === 'en_US' ? 'Select Container Template' : '选择容器模板',
+          width: 1200,
+          footer: false,
+        },
+      )) as ContainerTemplateItem | undefined;
+    } catch {
+      // 用户取消选择，无需处理。
+      return;
+    }
+    const templateId = String(selected?.id ?? '').trim();
+    if (!templateId) {
+      return;
+    }
+    setChangingContainerTemplate(true);
+    try {
+      const res = await updateAgentSessionContainerTemplateApi(sessionId, templateId);
+      const updated = res.data;
+      const nextName =
+        (updated?.container_template_name ?? '').trim() ||
+        (selected?.name ?? '').trim() ||
+        templateId;
+      setAgentSessionContainerTemplateName(sessionId, nextName);
+      message?.success(locale === 'en_US' ? 'Container template updated' : '容器模板已更新');
+    } catch {
+      // 错误由全局拦截器提示。
+    } finally {
+      setChangingContainerTemplate(false);
+    }
+  }, [changingContainerTemplate, locale, message, sessionId]);
+
   const handleConversationChange = useCallback(
     (id?: string) => {
       if (id) {
@@ -140,6 +195,25 @@ const AgentSessionPage: FC = () => {
               <span className="agent-session-header-title" title={sessionTitle}>
                 {sessionTitle}
               </span>
+              {sessionId && (
+                <Tooltip
+                  title={locale === 'en_US' ? 'Change container template' : '修改容器模板'}
+                >
+                  <Button
+                    type="text"
+                    size="small"
+                    className="agent-session-header-template"
+                    icon={<ContainerOutlined />}
+                    loading={changingContainerTemplate}
+                    onClick={() => void handleSelectContainerTemplate()}
+                  >
+                    <span className="agent-session-header-template-text">
+                      {sessionTemplateName ||
+                        (locale === 'en_US' ? 'Select container' : '选择容器')}
+                    </span>
+                  </Button>
+                </Tooltip>
+              )}
               {sessionUsernames.length > 0 && (
                 <span
                   className="agent-session-header-users"

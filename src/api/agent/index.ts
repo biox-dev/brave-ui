@@ -267,6 +267,10 @@ export interface AgentConversationItem {
   model?: string;
   /** 会话标题（首轮对话时由后端用用户输入初始化）。 */
   title?: string;
+  /** 会话默认容器模板 ID（go_container_template_definition 主键）。 */
+  container_template_id?: string;
+  /** 会话默认容器模板展示名（详情接口按 container_template_id 回填的 ContainerTemplateDefinition.Name）。 */
+  container_template_name?: string;
   /** 历史消息：仅详情 / fork 接口返回，列表接口为空。 */
   messages?: AgentConversationMessageItem[];
   current_task_id?: string;
@@ -361,6 +365,19 @@ export const updateAgentSessionResourcesApi = (
   resources: AgentSessionResourceType[]
 ) => {
   return http.post<AgentConversationItem>("/agent/session/resources", { id, resources });
+};
+
+// 修改会话默认容器模板：只写 container_template_id 一列。
+//
+// 会话按项目共享，项目成员均可修改；返回更新后的会话本体（含 container_template_name）。
+export const updateAgentSessionContainerTemplateApi = (
+  id: string,
+  containerTemplateId: string
+) => {
+  return http.post<AgentConversationItem>("/agent/session/container-template", {
+    id,
+    container_template_id: containerTemplateId,
+  });
 };
 
 // Fork 会话：把源会话的历史复制成一个新的独立会话，源会话不变。

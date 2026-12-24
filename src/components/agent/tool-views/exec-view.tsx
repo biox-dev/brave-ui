@@ -27,7 +27,7 @@ interface StatusInfo {
 /**
  * 由 tool_result 的结构化输出推导执行结果。
  *
- * 注意 terminal_exec 的 `Output.Success` 只在「等待执行且退出码为 0」时为 true；
+ * 注意 exec 的 `Output.Success` 只在「等待执行且退出码为 0」时为 true；
  * `wait=false` 的投递结果是 `accepted=true / running=true / success=false`，
  * 因此先看 timed_out / is_error，再区分「成功」「仍在终端里运行」。
  */
@@ -62,7 +62,6 @@ const InputMeta: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const containerID = readString(input, 'container_template_id');
   const persistent = readBoolean(input, 'persistent') === true;
   const wait = readBoolean(input, 'wait') !== false;
-  const createIfMissing = readBoolean(input, 'create_if_missing') !== false;
   const timeout = readNumber(input, 'timeout_seconds');
 
   return (
@@ -84,7 +83,6 @@ const InputMeta: FC<{ context: ToolCallViewContext }> = ({ context }) => {
         title={wait ? 'The call waits for the command to finish' : 'Command is only delivered, not awaited'}
       />
       {wait && timeout !== undefined && <MetaTag label="timeout" value={`${timeout}s`} />}
-      {createIfMissing && <MetaTag value="auto-create" title="Creates the terminal when missing" />}
     </Flex>
   );
 };
@@ -117,16 +115,16 @@ const OutputMetrics: FC<{ context: ToolCallViewContext }> = ({ context }) => {
 };
 
 /**
- * `terminal_exec` 的工具视图：命令以终端提示符展示，输出以终端面板展示，
+ * `exec` 的工具视图：命令以终端提示符展示，输出以终端面板展示，
  * 并把退出码 / 耗时 / 持久性等结构化字段集中成一行指标与标签。
  */
-const TerminalExecView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
+const ExecView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const status = statusOf(context);
   const input = context.inputRecord;
   const out = context.outputRecord;
 
   const command = (readString(input, 'command') ?? '').trim();
-  // 成功结果的 content 是 TerminalExecOutput 的 JSON；失败时是纯文本错误。
+  // 成功结果的 content 是 ExecOutput 的 JSON；失败时是纯文本错误。
   const stdout = (out ? (readString(out, 'output') ?? '') : context.output).replace(/\s+$/, '');
   const errorText = out
     ? readString(out, 'error') ?? ''
@@ -210,4 +208,4 @@ const TerminalExecView: FC<{ context: ToolCallViewContext }> = ({ context }) => 
   );
 };
 
-export default TerminalExecView;
+export default ExecView;

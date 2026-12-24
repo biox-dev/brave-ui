@@ -46,6 +46,12 @@ type AgentConversationStore = {
    */
   participants: Record<string, AgentSessionUser[]>;
   /**
+   * 会话默认容器模板展示名缓存（id → container_template_name）。
+   *
+   * 由聊天页的 `/agent/conversation/get` 回填；顶部 header 可直接展示模板名，无需再发请求。
+   */
+  containerTemplateNames: Record<string, string>;
+  /**
    * 会话产出的资源类型（id → resource_types）。
    *
    * 由 Agent 工具在创建资源时写入后端，详情 / 列表接口回填；
@@ -67,6 +73,7 @@ export const useAgentConversationStore = create<AgentConversationStore>(() => ({
   loaded: false,
   titles: {},
   participants: {},
+  containerTemplateNames: {},
   resources: {},
 }));
 
@@ -219,6 +226,8 @@ export const removeAgentConversation = async (id: string): Promise<void> => {
     delete titles[id];
     const participants = { ...state.participants };
     delete participants[id];
+    const containerTemplateNames = { ...state.containerTemplateNames };
+    delete containerTemplateNames[id];
     const resources = { ...state.resources };
     delete resources[id];
     return {
@@ -226,6 +235,7 @@ export const removeAgentConversation = async (id: string): Promise<void> => {
       total: removed ? Math.max(0, state.total - 1) : state.total,
       titles,
       participants,
+      containerTemplateNames,
       resources,
     };
   });
@@ -250,6 +260,11 @@ export const upsertConversation = (conv?: AgentConversationItem | null) => {
     }
     // 详情接口返回的参与者：直接缓存，不做差异比较 / 旧数据兼容。
     next.participants = { ...state.participants, [conv.id]: conv.users ?? [] };
+    // 容器模板展示名：详情接口按 container_template_id 回填，直接覆盖缓存。
+    next.containerTemplateNames = {
+      ...state.containerTemplateNames,
+      [conv.id]: (conv.container_template_name ?? "").trim(),
+    };
     // 资源类型：后端按创建顺序返回，直接覆盖缓存。
     next.resources = { ...state.resources, [conv.id]: conv.resources ?? [] };
     const index = state.conversations.findIndex((item) => item.id === conv.id);
@@ -303,6 +318,32 @@ export const setAgentSessionResources = (
   useAgentConversationStore.setState((state) => ({
     resources: { ...state.resources, [id]: next },
   }));
+};
+
+/**
+ * 写入某会话的默认容器模板展示名缓存（用户手动切换容器后回填）。
+ */
+export const setAgentSessionContainerTemplateName = (id: string, name?: string): void => {
+  if (!id) {
+    return;
+  }
+  const nextName = (name ?? "").trim();
+  useAgentConversationStore.setState((state) => {
+    if (!nextName) {
+      if (!(id in state.containerTemplateNames)) {
+        return {};
+      }
+      const containerTemplateNames = { ...state.containerTemplateNames };
+      delete containerTemplateNames[id];
+      return { containerTemplateNames };
+    }
+    if (state.containerTemplateNames[id] === nextName) {
+      return {};
+    }
+    return {
+      containerTemplateNames: { ...state.containerTemplateNames, [id]: nextName },
+    };
+  });
 };
 
 /**
