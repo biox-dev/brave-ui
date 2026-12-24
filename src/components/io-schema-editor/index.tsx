@@ -4,7 +4,7 @@
 // `io_schema` is what the backend (WorkflowService.GetScriptFormJSONByID /
 // GetFormJSONByWorkflowID) reads to generate the analysis `formJson`:
 //
-//   { "inputs": [...], "params": [...], "outputs": [...], "resources": {...}, "ui": {...} }
+//   { "inputs": [...], "params": [...], "outputs": [...], "ui": {...} }
 //
 // The interesting part is that *different component types accept different
 // properties*. That knowledge lives in `form-components/registry/meta.ts`; this
@@ -19,11 +19,7 @@ import { UndoOutlined } from "@ant-design/icons";
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ListEditor } from "./editors/list-editor";
 import { AdvancedJSONEditor } from "./shared/json-editor";
-import {
-  KeyValueEditor,
-  RESOURCE_FIELDS,
-  UI_FIELDS,
-} from "./shared/key-value-editor";
+import { KeyValueEditor, UI_FIELDS } from "./shared/key-value-editor";
 import { normalizeIOSchema } from "./normalize";
 import { LIST_KEYS } from "./types";
 import type { IOSchemaEditorProps, JSONList, JSONMap } from "./types";
@@ -130,11 +126,6 @@ const IOSchemaEditor: FC<IOSchemaEditorProps> = ({ value, onChange }) => {
     [setList]
   );
 
-  const handleResourcesChange = useCallback(
-    (resources: JSONMap) => update((current) => ({ ...current, resources })),
-    [update]
-  );
-
   const handleUiChange = useCallback(
     (ui: JSONMap) => update((current) => ({ ...current, ui })),
     [update]
@@ -172,17 +163,6 @@ const IOSchemaEditor: FC<IOSchemaEditorProps> = ({ value, onChange }) => {
         ),
       })),
       {
-        key: "resources",
-        label: "Resources",
-        children: (
-          <KeyValueEditor
-            value={schema.resources}
-            onChange={handleResourcesChange}
-            fields={RESOURCE_FIELDS}
-          />
-        ),
-      },
-      {
         key: "ui",
         label: "UI",
         children: (
@@ -195,7 +175,7 @@ const IOSchemaEditor: FC<IOSchemaEditorProps> = ({ value, onChange }) => {
         children: <AdvancedJSONEditor value={schema} rows={18} onCommit={handleJsonCommit} />,
       },
     ],
-    [schema, listHandlers, handleResourcesChange, handleUiChange, handleJsonCommit]
+    [schema, listHandlers, handleUiChange, handleJsonCommit]
   );
 
   return (

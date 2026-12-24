@@ -1,6 +1,6 @@
 import { FC, useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, Empty, Modal, Space, Tooltip } from 'antd';
-import { EditOutlined, ReloadOutlined } from '@ant-design/icons';
+import { EditOutlined } from '@ant-design/icons';
 import {
   updateAgentSessionResourcesApi,
   type AgentSessionResourceType,
@@ -188,7 +188,6 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
     : locale === 'en_US'
       ? 'No results'
       : '暂无结果';
-  const refreshLabel = locale === 'en_US' ? 'Refresh' : '刷新';
   const editLabel = locale === 'en_US' ? 'Edit results' : '编辑会话结果';
 
   const openEditor = () => {
@@ -229,16 +228,6 @@ const SessionResourceStack: FC<SessionResourceStackProps> = ({
                 aria-label={editLabel}
                 disabled={!sessionId || cleared}
                 onClick={openEditor}
-              />
-            </Tooltip>
-            <Tooltip title={refreshLabel}>
-              <Button
-                type="text"
-                size="small"
-                icon={<ReloadOutlined />}
-                aria-label={refreshLabel}
-                disabled={!sessionId || cleared}
-                onClick={() => sessionId && void refreshAgentSessionResources(sessionId)}
               />
             </Tooltip>
           </Space>

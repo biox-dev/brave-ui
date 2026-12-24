@@ -1,6 +1,12 @@
 import { FC, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { Button, Empty, Tooltip } from 'antd';
-import { ContainerOutlined, LeftOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  ContainerOutlined,
+  LeftOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router';
 import AgentChat from '@/components/agent/agent-chat';
 import SessionResourceStack from '@/components/agent/session-resource-stack';
@@ -15,6 +21,7 @@ import ViewResolver from '@/core/ui-renderer/ViewResolver';
 import { invoke } from '@/core/ui-system/invokeV2';
 import { useGlobalMessage } from '@/hooks/useGlobalMessage';
 import { useI18n } from '@/hooks/useI18n';
+import { useComponentStore } from '@/event-bus/stores/components';
 import {
   setAgentSessionContainerTemplateName,
   useAgentConversationStore,
@@ -40,7 +47,7 @@ const WorkspaceViewResolver = ViewResolver as unknown as FC<WorkspaceViewProps>;
  * Agent 会话页（`/session/:sessionId?`，无 sessionId 表示 New Chat）。
  *
  * 布局是一个独立的工作组：
- * - 顶部：通栏 header，右侧只有一个展开 / 折叠按钮（总是显示）；
+ * - 顶部：通栏 header（标题 / 容器模板 / 参与者，右侧新建会话 / 刷新会话 / 展开面板按钮）；
  * - main：当前会话的聊天（直接渲染 `<AgentChat />`），没有右侧面板时自动撑满；
  * - rightMiddle：聊天内容打开的标签页（有标签时才渲染，关闭全部后聊天自动撑开）；
  *   New Chat 也有自己的标签（独立的 `__new__` 工作区），列表里的资源点击后在 MainTabs 打开；
@@ -57,10 +64,37 @@ const AgentSessionPage: FC = () => {
   const message = useGlobalMessage();
   const workspace = useAgentWorkspace(sessionId);
   const [changingContainerTemplate, setChangingContainerTemplate] = useState(false);
+  const [refreshingSession, setRefreshingSession] = useState(false);
   // New Chat（无会话）使用独立的 `__new__` 工作区：右侧标签照常渲染（列表里的资源也在 MainTabs 打开），
   // 会话创建后由 handleConversationChange 复制到新会话，标签不会凭空消失。
   const isNewChat = !sessionId;
   const tabs = workspace.tabs;
+
+  // 刷新会话：复用 AgentChat 已注册的 reloadConversation（内部只发一次
+  // `/agent/conversation/get`，重拉消息并把标题 / 参与者 / 容器模板 / 资源类型回填共享缓存），
+  // 避免会话页和聊天页各自重复请求一次。
+  const handleRefreshSession = useCallback(async () => {
+    if (!sessionId || refreshingSession) {
+      return;
+    }
+    const chat = useComponentStore.getState().store?.['agent-chat'] as
+      | { reloadConversation?: () => Promise<void> }
+      | undefined;
+    if (!chat?.reloadConversation) {
+      return;
+    }
+    setRefreshingSession(true);
+    try {
+      await chat.reloadConversation();
+    } finally {
+      setRefreshingSession(false);
+    }
+  }, [refreshingSession, sessionId]);
+
+  // 新建会话：回到 `/session`（无 sessionId 的 New Chat）。
+  const handleNewSession = useCallback(() => {
+    navigate('/session');
+  }, [navigate]);
 
   // 进入 New Chat 时清掉 `__new__` 里遗留的标签：发出第一条消息时它们已经复制到会话工作区
   // （moveAgentWorkspace 为了不在地址切换的一拍里闪动，不会当场删除来源）。
@@ -75,9 +109,8 @@ const AgentSessionPage: FC = () => {
   // 会话实时订阅（登记 + 未落库尾巴快照）由 AgentChat 负责：它持有 conversationId，
   // 切换会话 / 新建会话 / 手动刷新时都能在同一个地方完成订阅与快照应用。
 
-  // 顶部标题显示当前会话名称：优先用聊天页（AgentChat）从 `/agent/conversation/get`
-  // 回填的标题缓存；左侧列表已加载时作为兜底；两者都没有（详情未返回）时回退到 sessionId。
-  // 这里不再触发列表请求：标题不需要整张列表，列表请求由它自己的面板负责。
+  // 顶部标题显示当前会话名称：由聊天页（AgentChat）`/agent/conversation/get`
+  // 响应回填到共享缓存；左侧列表已加载时作为兜底；都没有时回退到 sessionId。
   const conversations = useAgentConversationStore((state) => state.conversations);
   const conversationTitles = useAgentConversationStore((state) => state.titles);
   const conversationParticipants = useAgentConversationStore((state) => state.participants);
@@ -227,6 +260,26 @@ const AgentSessionPage: FC = () => {
               )}
             </div>
             <div className="agent-session-header-actions">
+              <Tooltip title={locale === 'en_US' ? 'New session' : '新建会话'}>
+                <Button
+                  size="small"
+                  type="default"
+                  icon={<PlusOutlined />}
+                  aria-label={locale === 'en_US' ? 'New session' : '新建会话'}
+                  onClick={handleNewSession}
+                />
+              </Tooltip>
+              <Tooltip title={locale === 'en_US' ? 'Refresh session' : '刷新会话'}>
+                <Button
+                  size="small"
+                  type="default"
+                  icon={<ReloadOutlined />}
+                  aria-label={locale === 'en_US' ? 'Refresh session' : '刷新会话'}
+                  loading={refreshingSession}
+                  disabled={!sessionId}
+                  onClick={() => void handleRefreshSession()}
+                />
+              </Tooltip>
               {/*
                * 只在面板折叠时显示「打开」按钮；关闭入口放在右侧面板自己的标题栏里。
                */}

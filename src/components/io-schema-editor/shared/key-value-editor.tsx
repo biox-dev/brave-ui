@@ -58,15 +58,6 @@ const KeyValueEditorInner: FC<{
 
 export const KeyValueEditor = memo(KeyValueEditorInner);
 
-/** `resources` block of an io_schema. */
-export const RESOURCE_FIELDS: KVField[] = [
-  { key: "cpu", label: "cpu", number: true },
-  { key: "memory", label: "memory", placeholder: "6GB" },
-  { key: "gpu", label: "gpu", number: true },
-  { key: "docker", label: "docker", span: 12, placeholder: "quay.io/..." },
-  { key: "queue", label: "queue", span: 12 },
-];
-
 /** `ui` block of an io_schema (consumed by `buildScriptVisItem`). */
 export const UI_FIELDS: KVField[] = [
   { key: "icon", label: "icon", placeholder: "scissors" },

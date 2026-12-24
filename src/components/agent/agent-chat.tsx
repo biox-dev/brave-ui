@@ -1,5 +1,5 @@
 import { FC, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Divider, Empty, Flex, Popconfirm, Select, Space, Spin, Tag, Typography } from "antd";
+import { Button, Empty, Flex, Popconfirm, Select, Space, Spin, Tag, Typography } from "antd";
 import {
   CheckOutlined,
   CloseOutlined,
@@ -423,8 +423,6 @@ const AgentChat: FC<AgentChatProps> = ({
   // 当前选中会话是否有一轮进行中（running / waiting_permission）。
   const [sending, setSending] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  // 当前会话重新拉取的加载态（供刷新按钮展示）。
-  const [reloadingConversation, setReloadingConversation] = useState(false);
   // 正在从哪条消息 fork（seq），用于只锁住被点击的那条按钮。
   const [forkingFromSeq, setForkingFromSeq] = useState<number>();
   // 正在删除 / 重试哪一轮（task ID），同样只锁住被点击的那条按钮。
@@ -466,6 +464,9 @@ const AgentChat: FC<AgentChatProps> = ({
   const activeTurnsRef = useRef<Map<string, ActiveTurn>>(new Map());
   // 是否正处于「新建会话发送中」：此时还没有会话 ID，但要先接收该轮的首批事件。
   const pendingChatRef = useRef(false);
+  // 对外暴露的重新拉取入口（会话页 header 的刷新按钮用）。
+  // handleReloadConversation 定义在后面，用 ref 转发避开声明顺序。
+  const reloadConversationRef = useRef<() => Promise<void>>(async () => {});
 
   // 本轮实时块：只存在当前组件里，页面卸载即丢弃（已落库的由历史恢复，
   // 未落库的由订阅时下发的快照补齐）。
@@ -570,10 +571,13 @@ const AgentChat: FC<AgentChatProps> = ({
   }, [loadEnvInfo]);
 
   // 注册本组件实例到 component store（id = "agent-chat"），对外暴露
-  // loadEnvInfo / reload，供 Profile 等 UI 在保存后主动触发解析。
+  // loadEnvInfo（Profile 等 UI 保存后触发解析）与 reloadConversation（会话页 header 刷新）。
   const { register: registerComponent, unregister: unregisterComponent } = useComponentStore();
   useEffect(() => {
-    registerComponent("store", "agent-chat", { loadEnvInfo });
+    registerComponent("store", "agent-chat", {
+      loadEnvInfo,
+      reloadConversation: () => reloadConversationRef.current(),
+    });
     return () => {
       unregisterComponent("store", "agent-chat");
     };
@@ -995,7 +999,7 @@ const AgentChat: FC<AgentChatProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialConversationId]);
 
-  // 重新拉取当前会话（最新一页消息）：用于手动同步后端最新状态。
+  // 重新拉取当前会话（最新一页消息）：用于手动刷新 / 同步后端最新状态。
   //
   // 用 selectedConvIdRef 而不是 conversationId state：本函数会被 WS 回调（首次渲染
   // 时注册的闭包）间接调用，state 可能已经过期（例如从 /session 新建会话后跳转）。
@@ -1005,7 +1009,6 @@ const AgentChat: FC<AgentChatProps> = ({
   const handleReloadConversation = async (resetStream = true) => {
     const id = selectedConvIdRef.current;
     if (!id) return;
-    setReloadingConversation(true);
     try {
       const res = await getConversationApi(id);
       const conv = res.data;
@@ -1033,10 +1036,11 @@ const AgentChat: FC<AgentChatProps> = ({
       }
     } catch {
       // 错误由全局拦截器提示。
-    } finally {
-      setReloadingConversation(false);
     }
   };
+
+  // 对外暴露 reloadConversation（会话页 header 刷新按钮调用）。
+  reloadConversationRef.current = () => handleReloadConversation();
 
   // task.failed 兜底：若历史里没有 kind=error 的消息（旧数据 / 落库异常），
   // 用会话快照携带的任务 error 补一条错误气泡，保证错误信息稳定可见。
@@ -1680,17 +1684,6 @@ const AgentChat: FC<AgentChatProps> = ({
                 Close
               </Button>
             )}
-            <Divider type="vertical" style={{ margin: 0, height: 18 }} />
-            <Button
-              size="small"
-              icon={<ReloadOutlined />}
-              loading={reloadingConversation}
-              title="Reload current conversation"
-              onClick={() => void handleReloadConversation()}
-              disabled={!conversationId}
-            >
-              Reload
-            </Button>
           </Flex>
         </Flex>
       </Flex>

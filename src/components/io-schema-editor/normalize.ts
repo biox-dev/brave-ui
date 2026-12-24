@@ -38,7 +38,6 @@ export const normalizeIOSchema = (raw: any): JSONMap => {
     inputs: Array.isArray(parsed.inputs) ? parsed.inputs : [],
     params: Array.isArray(parsed.params) ? parsed.params : [],
     outputs: Array.isArray(parsed.outputs) ? parsed.outputs : [],
-    resources: isPlainObject(parsed.resources) ? parsed.resources : {},
     ui: isPlainObject(parsed.ui) ? parsed.ui : {},
   };
 };

@@ -39,7 +39,7 @@ const CreateOrUpdateParsms: FC<any> = ({ form, showCreate = false,
     // 由 edit-params-v2 返回的 analysis.scheduler_mode 回填；未提供时沿用默认调度器。
     const [scheduler, setScheduler] = useState<string>(schedulerMode || "dynamic2")
     useEffect(() => {
-        setScheduler(schedulerMode || "dynamic")
+        setScheduler(schedulerMode || "dynamic2")
     }, [schedulerMode])
     const messageApi = useGlobalMessage()
     const { project } = useSelector((state: any) => state.user);
