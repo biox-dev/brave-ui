@@ -18,6 +18,7 @@ import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from "@/components/edi
 import PanelLayout from "@/components/common/panel-layout";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { AnalysisNodeFilesRender } from "../result-render/components/analysis-node-files-render";
+import { AnalysisNodeAppSessionRender } from "../result-render/components/analysis-node-app-session-render";
 import { NodeParamsRender } from "../result-render/components/node-params-render";
 import { formatRunDuration } from "@/utils/time";
 
@@ -552,26 +553,6 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                 Terminal
                                             </Button>
                                         )}
-
-                                        <Button
-                                            size="small"
-                                            color="cyan"
-                                            variant="solid"
-                                            onClick={() => {
-                                                invoke.appSessionPage.open(
-                                                    {
-                                                        analysis_node_id: String(selectedSampleDetail.node?.id ?? ""),
-                                                        analysis_node_name: selectedSampleDetail.node?.name,
-                                                    },
-                                                    {
-                                                        width: 960,
-                                                        title: `App Session - ${selectedSampleDetail.node?.node_id}`,
-                                                    }
-                                                );
-                                            }}
-                                        >
-                                            App Session
-                                        </Button>
                                     </>
                                 )}
                             </Space>
@@ -773,6 +754,12 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                             ownerId={analysis_node_id}
                         />
                         <AnalysisNodeFilesRender analysis_node_id={analysis_node_id} name="Node Files" />
+                        {/* 应用会话：与 Node Files 一样内联成折叠面板，且只有展开时才请求列表。 */}
+                        <AnalysisNodeAppSessionRender
+                            analysis_node_id={nodeId || analysis_node_id}
+                            analysis_node_name={selectedSampleDetail.node?.name}
+                            name="App Sessions"
+                        />
                         {/* <NodeParamsRender analysis_node_id={analysis_node_id} name="Node Params" /> */}
 
                         {/* 结果还在跑 / 正在刷新时，结果视图用 Skeleton；代码视图不受影响。 */}
