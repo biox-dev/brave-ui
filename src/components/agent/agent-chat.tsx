@@ -26,11 +26,11 @@ import {
   cancelAgentTaskApi,
   chatAgentApi,
   denyAgentPermissionApi,
-  describeAgentEnvApi,
   getAgentPendingPermissionsApi,
   getAgentPendingQuestionsApi,
   listAgentProfileApi,
   type AgentProfileItem,
+  getAgentProfileContextApi,
   getConversationApi,
   forkConversationApi,
   deleteAgentTurnApi,
@@ -38,9 +38,9 @@ import {
   type AgentAskUserAnswer,
   type AgentActiveTaskStatus,
   type AgentConversationItem,
-  type AgentEnvInfo,
   type AgentEventItem,
   type AgentPermissionItem,
+  type AgentProfileContext,
   type AgentQuestionItem,
   resumeAgentTaskApi,
   subscribeAgentSessionApi,
@@ -410,10 +410,10 @@ const AgentChat: FC<AgentChatProps> = ({
   // 当前登录用户：Agent Profile 只能来自 userInfo（切换时同步更新 UserState）。
   const userInfo = useSelector((state: any) => state.user.userInfo);
   const dispatch = useDispatch();
-  // 解析后的人类可读上下文（类型 + 名称 + 工作目录），用于顶部展示当前对话环境。
-  const [envInfo, setEnvInfo] = useState<AgentEnvInfo | null>(null);
-  // 业务上下文解析中的加载态（供刷新按钮展示）。
-  const [envLoading, setEnvLoading] = useState(false);
+  // 当前 Profile 的运行时上下文（名称 + 模型 / Provider + 渲染后的系统提示词），用于顶部展示当前对话环境。
+  const [profileContext, setProfileContext] = useState<AgentProfileContext | null>(null);
+  // Profile 上下文解析中的加载态（供刷新按钮展示）。
+  const [profileContextLoading, setProfileContextLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   // 当前会话是否还有更早的历史消息（向上滚动时继续加载）。
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -548,40 +548,39 @@ const AgentChat: FC<AgentChatProps> = ({
       .catch(() => setProfiles([]));
   }, []);
 
-  // 向后端解析当前工作目录与渲染后的系统提示词，用于顶部展示。
+  // 向后端获取当前 Profile 上下文（渲染后的系统提示词、模型 / Provider、技能），用于顶部展示。
   // 返回解析结果，供 Profile 编辑弹窗保存后刷新展示（vars / 渲染后的 system_prompt）。
-  const loadEnvInfo = useCallback(async (): Promise<AgentEnvInfo | null> => {
-    setEnvLoading(true);
+  const loadProfileContext = useCallback(async (): Promise<AgentProfileContext | null> => {
+    setProfileContextLoading(true);
     try {
-      // 工作目录与系统提示词由后端解析，无需传参。
-      const res = await describeAgentEnvApi();
-      setEnvInfo(res.data ?? null);
+      const res = await getAgentProfileContextApi();
+      setProfileContext(res.data ?? null);
       return res.data ?? null;
     } catch {
-      setEnvInfo(null);
+      setProfileContext(null);
       return null;
     } finally {
-      setEnvLoading(false);
+      setProfileContextLoading(false);
     }
   }, []);
 
   // 挂载时自动解析一次。
   useEffect(() => {
-    void loadEnvInfo();
-  }, [loadEnvInfo]);
+    void loadProfileContext();
+  }, [loadProfileContext]);
 
   // 注册本组件实例到 component store（id = "agent-chat"），对外暴露
-  // loadEnvInfo（Profile 等 UI 保存后触发解析）与 reloadConversation（会话页 header 刷新）。
+  // loadProfileContext（Profile 等 UI 保存后触发解析）与 reloadConversation（会话页 header 刷新）。
   const { register: registerComponent, unregister: unregisterComponent } = useComponentStore();
   useEffect(() => {
     registerComponent("store", "agent-chat", {
-      loadEnvInfo,
+      loadProfileContext,
       reloadConversation: () => reloadConversationRef.current(),
     });
     return () => {
       unregisterComponent("store", "agent-chat");
     };
-  }, [loadEnvInfo, registerComponent, unregisterComponent]);
+  }, [loadProfileContext, registerComponent, unregisterComponent]);
 
   // 加载会话首屏 / 最新一页：切换会话、手动刷新、轮次结束时使用（重置分页状态）。
   const applySessionPage = useCallback((conv: AgentConversationItem) => {
@@ -1223,7 +1222,7 @@ const AgentChat: FC<AgentChatProps> = ({
       if (fresh) dispatch(setUserItem({ userInfo: fresh }));
       getGlobalMessage()?.success("Profile updated");
       // Profile 变化会影响当前上下文渲染的系统提示词，重新解析一次。
-      void loadEnvInfo();
+      void loadProfileContext();
     } catch {
       // API errors are shown globally by the http interceptor.
     } finally {
@@ -1259,7 +1258,7 @@ const AgentChat: FC<AgentChatProps> = ({
   // 查看当前上下文渲染后的 system_prompt：通过 invoke 弹窗以 Markdown 展示。
   const handleViewSystemPrompt = () => {
     invoke.agentSystemPromptModal.open(
-      { envInfo },
+      { profileContext },
       { title: "System prompt", width: 800, footer: null }
     );
   };
@@ -1268,15 +1267,15 @@ const AgentChat: FC<AgentChatProps> = ({
   // 只传 profile_id（弹窗内部按 ID 查询回填）。保存成功后刷新上下文，
   // 因为 Profile 变化会影响系统提示词渲染。
   const handleEditProfile = () => {
-    const profileId = envInfo?.profile_id;
+    const profileId = profileContext?.profile_id;
     if (!profileId) return;
     invoke.agentProfileEditModal
       .openAsync(
-        { profileId, envInfo, loadEnvInfo },
+        { profileId, profileContext, loadProfileContext },
         { title: "Edit Profile", footer: null, width: 800 }
       )
       .then(() => {
-        void loadEnvInfo();
+        void loadProfileContext();
       })
       .catch(() => {
         // 用户取消，无需处理。
@@ -1596,9 +1595,9 @@ const AgentChat: FC<AgentChatProps> = ({
         }}
       >
         <Flex align="center" justify="space-between" gap={12} wrap>
-          {/* 左侧：业务上下文与运行状态 */}
+          {/* 左侧：Profile 上下文与运行状态 */}
           <Flex align="center" gap={8} style={{ minWidth: 0, flex: 1 }}>
-            {envInfo?.profile_name ? (
+            {profileContext?.profile_name ? (
               <Space.Compact style={{ minWidth: 0 }}>
                 <Button
                   size="small"
@@ -1617,32 +1616,35 @@ const AgentChat: FC<AgentChatProps> = ({
                       verticalAlign: "bottom",
                     }}
                   >
-                    {envInfo.profile_name}
+                    {profileContext.profile_name}
                   </span>
                 </Button>
                 <Button
                   size="small"
                   icon={<ReloadOutlined />}
-                  loading={envLoading}
+                  loading={profileContextLoading}
                   title="Refresh context"
-                  onClick={() => void loadEnvInfo()}
+                  onClick={() => void loadProfileContext()}
                 />
                 <Button
                   size="small"
                   icon={<EditOutlined />}
-                  disabled={!envInfo.profile_id}
-                  title={envInfo.profile_id ? "Edit profile" : "No profile bound"}
+                  disabled={!profileContext.profile_id}
+                  title={profileContext.profile_id ? "Edit profile" : "No profile bound"}
                   onClick={handleEditProfile}
                 />
               </Space.Compact>
             ) : (
               <Space size={8}>
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  No context bound
+                  No profile bound
                 </Text>
-                {/* 仅在没有绑定业务上下文（envInfo.type 不存在）时，才提供“清空上下文”入口。 */}
-
               </Space>
+            )}
+            {profileContext?.model && (
+              <Tag color="geekblue" style={{ marginInlineEnd: 0 }} title={`Model: ${profileContext.model}`}>
+                Model: {profileContext.model}
+              </Tag>
             )}
             {sending && (
               <Flex align="center" gap={6} style={{ minWidth: 0, overflow: "hidden" }}>

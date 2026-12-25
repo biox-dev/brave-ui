@@ -8,7 +8,7 @@ import {
   listAgentSkillApi,
   listAgentToolApi,
   saveAgentProfileApi,
-  type AgentEnvInfo,
+  type AgentProfileContext,
   type AgentProfileItem,
   type AgentProfileModelOption,
   type AgentProfileSaveRequest,
@@ -36,10 +36,10 @@ interface ProfileFormValues {
 export interface AgentProfileEditModalProps {
   /** 待编辑的 Profile ID；为空表示新建。组件会按该 ID 查询 Profile 并回填表单。 */
   profileId?: string;
-  /** 当前业务上下文（由 AgentChat 解析）：展示渲染系统提示词所用 vars 与渲染后的 system_prompt。 */
-  envInfo?: AgentEnvInfo | null;
-  /** 重新解析业务上下文；保存 system_prompt 后调用以刷新 vars / system_prompt 展示。 */
-  loadEnvInfo?: () => Promise<AgentEnvInfo | null> | void;
+  /** 当前 Profile 上下文（由 AgentChat 解析）：展示渲染系统提示词所用 vars 与渲染后的 system_prompt。 */
+  profileContext?: AgentProfileContext | null;
+  /** 重新解析 Profile 上下文；保存 system_prompt 后调用以刷新 vars / system_prompt 展示。 */
+  loadProfileContext?: () => Promise<AgentProfileContext | null> | void;
   /** 保存成功后回调（由 invoke.openAsync 注入，用于 resolve）。 */
   onOk?: (profile: AgentProfileItem) => void;
   /** 取消 / 关闭回调（由 invoke.openAsync 注入；未注入时回退到 close）。 */
@@ -53,16 +53,16 @@ export interface AgentProfileEditModalProps {
  *
  * 接收参数：
  *   - profileId：传入时按 ID 查询 Profile（后端 /agent/profile/get）并回填表单；为空时视为新建；
- *   - envInfo：AgentChat 解析出的业务上下文，用于展示渲染系统提示词所用 vars 与渲染后的 system_prompt；
- *   - loadEnvInfo：重新解析业务上下文，供预览区 Refresh，以及保存 system_prompt 后刷新展示。
+ *   - profileContext：AgentChat 解析出的 Profile 上下文，用于展示渲染系统提示词所用 vars 与渲染后的 system_prompt；
+ *   - loadProfileContext：重新解析 Profile 上下文，供预览区 Refresh，以及保存 system_prompt 后刷新展示。
  *
- * 可通过 invoke.agentProfileEditModal.openAsync({ profileId, envInfo, loadEnvInfo }, { footer: null }) 弹出，
+ * 可通过 invoke.agentProfileEditModal.openAsync({ profileId, profileContext, loadProfileContext }, { footer: null }) 弹出，
  * 供 Agent Profile 管理页与 AgentChat 复用。
  */
 const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
   profileId,
-  envInfo,
-  loadEnvInfo,
+  profileContext,
+  loadProfileContext,
   onOk,
   onCancel,
   close,
@@ -80,8 +80,8 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
   // 仅保存 system_prompt 的加载态（Save Prompt 按钮）。
   const [savingPrompt, setSavingPrompt] = useState(false);
   const [editing, setEditing] = useState<AgentProfileItem | null>(null);
-  // 用于预览展示的上下文信息（initial 取自 envInfo prop，保存后由 loadEnvInfo 刷新）。
-  const [renderInfo, setRenderInfo] = useState<AgentEnvInfo | null>(envInfo ?? null);
+  // 用于预览展示的上下文信息（initial 取自 profileContext prop，保存后由 loadProfileContext 刷新）。
+  const [previewContext, setPreviewContext] = useState<AgentProfileContext | null>(profileContext ?? null);
   // 预览区 Refresh 按钮加载态。
   const [refreshingEnv, setRefreshingEnv] = useState(false);
 
@@ -133,10 +133,10 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
     return [...known, ...stale];
   }, [tools, selectedTools]);
 
-  // 外部 envInfo 变化时同步到本地预览状态（如 AgentChat 在弹窗打开前重新解析）。
+  // 外部 profileContext 变化时同步到本地预览状态（如 AgentChat 在弹窗打开前重新解析）。
   useEffect(() => {
-    setRenderInfo(envInfo ?? null);
-  }, [envInfo]);
+    setPreviewContext(profileContext ?? null);
+  }, [profileContext]);
 
   // handleClose 兼容两种打开方式：openAsync（注入 onCancel）与 UIContainer（注入 close）。
   const handleClose = () => {
@@ -232,14 +232,14 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
   };
 
   // 通过「Edit skill」下拉框选中技能后，用 invoke 打开技能编辑弹窗。
-  // 同时把当前业务上下文（renderInfo）传进去，便于弹窗内展示可用的模板变量。
+  // 同时把当前 Profile 上下文（previewContext）传进去，便于弹窗内展示可用的模板变量。
   const handleEditSkill = async (name?: string) => {
     if (!name) return;
     try {
       // 列表项可能不含指令正文，编辑前按名称拉取完整技能，避免保存时把正文覆盖为空。
       const res = await getAgentSkillApi(name);
       await invoke.agentSkillEditModal.openAsync(
-        { skill: res.data, renderInfo },
+        { skill: res.data, profileContext: previewContext },
         { title: `Edit Skill · ${name}`, width: 720, footer: null }
       );
       await loadSkills();
@@ -275,12 +275,12 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
     }
   };
 
-  // 手动刷新上下文预览（不保存，仅重新解析 envInfo 的 vars / system_prompt）。
+  // 手动刷新上下文预览（不保存，仅重新解析 profileContext 的 vars / system_prompt）。
   const handleRefreshEnv = async () => {
     setRefreshingEnv(true);
     try {
-      const fresh = await loadEnvInfo?.();
-      if (fresh) setRenderInfo(fresh);
+      const fresh = await loadProfileContext?.();
+      if (fresh) setPreviewContext(fresh);
     } finally {
       setRefreshingEnv(false);
     }
@@ -304,9 +304,9 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
       const res = await saveAgentProfileApi(buildPayload(values));
       setEditing(res.data);
       getGlobalMessage()?.success("System prompt saved");
-      // 刷新业务上下文，更新 Context Preview 中的模板变量。
-      const fresh = await loadEnvInfo?.();
-      if (fresh) setRenderInfo(fresh);
+      // 刷新 Profile 上下文，更新 Context Preview 中的模板变量。
+      const fresh = await loadProfileContext?.();
+      if (fresh) setPreviewContext(fresh);
     } catch {
       // API errors are shown globally by the http interceptor.
     } finally {
@@ -319,7 +319,7 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
   }
 
   // 预览区是否有可见内容（当前上下文的模板变量）。
-  const hasPreview = !!renderInfo?.vars && Object.keys(renderInfo.vars).length > 0;
+  const hasPreview = !!previewContext?.vars && Object.keys(previewContext.vars).length > 0;
 
   return (
     <Form<ProfileFormValues>
@@ -429,7 +429,7 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
             </Space>
           </Flex>
 
-          {!!renderInfo?.vars && Object.keys(renderInfo.vars).length > 0 && (
+          {!!previewContext?.vars && Object.keys(previewContext.vars).length > 0 && (
             <div style={{ marginTop: 6 }}>
               <Text type="secondary" style={{ fontSize: 12 }}>
                 Vars
@@ -446,7 +446,7 @@ const AgentProfileEditModal: FC<AgentProfileEditModalProps> = ({
                   fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
                 }}
               >
-                {JSON.stringify(renderInfo.vars, null, 2)}
+                {JSON.stringify(previewContext.vars, null, 2)}
               </pre>
             </div>
           )}

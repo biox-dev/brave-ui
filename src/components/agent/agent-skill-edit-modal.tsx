@@ -1,6 +1,6 @@
 import { Button, Flex, Form, Input, Switch, Typography } from "antd";
 import { FC, useState } from "react";
-import { saveAgentSkillApi, type AgentEnvInfo, type AgentSkillItem } from "@/api/agent";
+import { saveAgentSkillApi, type AgentProfileContext, type AgentSkillItem } from "@/api/agent";
 import { getGlobalMessage } from "@/hooks/useGlobalMessage";
 
 const { TextArea } = Input;
@@ -10,10 +10,10 @@ interface AgentSkillEditModalProps {
   /** 待编辑的技能；为 null / undefined 时表示新建。 */
   skill?: AgentSkillItem | null;
   /**
-   * 当前业务上下文（可选）：由入口（如 Agent Profile 编辑弹窗）传入，
+   * 当前 Profile 上下文（可选）：由入口（如 Agent Profile 编辑弹窗）传入，
    * 用于展示渲染技能指令所用的模板变量，便于编写 pongo2 模板。
    */
-  renderInfo?: AgentEnvInfo | null;
+  profileContext?: AgentProfileContext | null;
   onOk?: (skill: AgentSkillItem) => void;
   onCancel?: () => void;
 }
@@ -28,7 +28,7 @@ interface AgentSkillFormValues {
 
 const AgentSkillEditModal: FC<AgentSkillEditModalProps> = ({
   skill,
-  renderInfo,
+  profileContext,
   onOk,
   onCancel,
 }) => {
@@ -38,7 +38,7 @@ const AgentSkillEditModal: FC<AgentSkillEditModalProps> = ({
   const isEdit = Boolean(skill?.name);
 
   // 当前上下文的模板变量（仅展示，供编写指令正文时引用）。
-  const contextVars = renderInfo?.vars ?? null;
+  const contextVars = profileContext?.vars ?? null;
   const hasVars = !!contextVars && Object.keys(contextVars).length > 0;
 
   const handleFinish = async (values: AgentSkillFormValues) => {

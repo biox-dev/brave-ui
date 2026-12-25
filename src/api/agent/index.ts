@@ -536,24 +536,27 @@ export const chatAgentApi = (payload: AgentChatRequest) => {
   return http.post<AgentChatResponse>("/agent/chat", payload);
 };
 
-// 上下文描述（对应后端 RuntimeContextInfo）。
-export interface AgentEnvInfo {
-  label?: string;
-  working_dir?: string;
+// Profile 上下文（对应后端 handler.ProfileContextInfo）。
+export interface AgentProfileContext {
+  /** 按当前 Profile 模板渲染后的系统提示词。 */
   system_prompt?: string;
-  /** 渲染系统提示词模板所用的变量（当前为工作目录相关变量）。 */
+  /** 渲染系统提示词模板所用的变量。 */
   vars?: Record<string, unknown> | null;
-  /** 用于渲染系统提示词的 Profile 名称。 */
+  /** 用于渲染系统提示词的 Profile 展示名。 */
   profile_name?: string;
   /** 用于渲染系统提示词的 Profile ID（雪花 ID，后端以字符串返回）。 */
   profile_id?: string;
+  /** 本 Profile 指定的 Agent（Provider）名称。 */
+  provider?: string;
+  /** 本 Profile 指定的模型名（对应 config.agent.providers 的 key）。 */
+  model?: string;
   /** Profile 启用的技能名列表；空数组表示不限制技能（使用全部技能）。 */
   skills?: string[] | null;
 }
 
-// 解析当前对话的上下文，返回工作目录与按 Profile 渲染后的系统提示词。
-export const describeAgentEnvApi = () => {
-  return http.post<AgentEnvInfo>("/agent/env/describe", {});
+// 获取当前用户 Profile 的上下文（渲染后的系统提示词、模型 / Provider、技能）。
+export const getAgentProfileContextApi = () => {
+  return http.post<AgentProfileContext>("/agent/profile/context", {});
 };
 
 // 查看全部技能（内置 + 用户自定义）的元信息，不含指令正文；正文用 getAgentSkillApi 按需拉取。
