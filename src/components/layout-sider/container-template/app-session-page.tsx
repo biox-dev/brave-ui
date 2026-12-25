@@ -39,7 +39,10 @@ import {
   type ContainerTemplateItem,
 } from "@/api/container";
 import { LazyListFooter, LazyListSearch, LazyListSentinel, useLazyList } from "@/components/common/lazy-list";
-import { createContainerTerminalSessionApi } from "@/api/container-template-terminal";
+import {
+  createContainerTerminalSessionApi,
+  createContainerTerminalSessionByAnalysisNodeApi,
+} from "@/api/container-template-terminal";
 import { useSelector } from "react-redux";
 import { invoke } from "@/core/ui-system/invokeV2";
 import { openWindow } from "@/core/desktop/openWindow";
@@ -380,6 +383,7 @@ const AppSessionPage = ({
   const [selectedId, setSelectedID] = useState<string>();
   const [pendingAction, setPendingAction] = useState<string>("");
   const [creatingFromAnalysisNode, setCreatingFromAnalysisNode] = useState(false);
+  const [creatingTerminalFromAnalysisNode, setCreatingTerminalFromAnalysisNode] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   const selectable = Boolean(onOk || onCancel);
   const { containerURL } = useSelector((state: any) => state.user);
@@ -904,6 +908,32 @@ const AppSessionPage = ({
     }
   };
 
+  const handleCreateTerminalByAnalysisNode = async () => {
+    const normalizedAnalysisNodeId = normalizeText(analysis_node_id);
+    if (!normalizedAnalysisNodeId) {
+      return;
+    }
+
+    setCreatingTerminalFromAnalysisNode(true);
+    try {
+      const normalizedNodeName = normalizeText(analysis_node_name) || normalizedAnalysisNodeId;
+      const created = (await createContainerTerminalSessionByAnalysisNodeApi({
+        analysis_node_id: normalizedAnalysisNodeId,
+        name: `terminal-${normalizedNodeName}`,
+      })).data;
+      openTerminalSession(
+        String(created.session_id ?? "").trim(),
+        created.name || `terminal-${normalizedNodeName}`,
+      );
+      messageApi.success("Terminal session created");
+      await refetch();
+    } catch (error) {
+      messageApi.error(getErrorMessage(error, "Failed to create terminal session"));
+    } finally {
+      setCreatingTerminalFromAnalysisNode(false);
+    }
+  };
+
   const handleCreateAppSession = async (item: ContainerTemplateItem) => {
     // const normalizedProjectID = normalizeText(resolvedProjectID);
     // if (!normalizedProjectID) {
@@ -1009,15 +1039,26 @@ const AppSessionPage = ({
         />
       </Tooltip>
       {normalizeText(analysis_node_id) && (
-        <Tooltip title="Create from analysis node">
-          <Button
-            type="text"
-            size="small"
-            icon={<NodeIndexOutlined />}
-            loading={creatingFromAnalysisNode}
-            onClick={handleCreateByAnalysisNode}
-          />
-        </Tooltip>
+        <>
+          <Tooltip title="Create from analysis node">
+            <Button
+              type="text"
+              size="small"
+              icon={<NodeIndexOutlined />}
+              loading={creatingFromAnalysisNode}
+              onClick={handleCreateByAnalysisNode}
+            />
+          </Tooltip>
+          <Tooltip title="Create terminal from analysis node">
+            <Button
+              type="text"
+              size="small"
+              icon={<CodeOutlined />}
+              loading={creatingTerminalFromAnalysisNode}
+              onClick={handleCreateTerminalByAnalysisNode}
+            />
+          </Tooltip>
+        </>
       )}
       <Tooltip title={`Total: ${total}`}>
         <span

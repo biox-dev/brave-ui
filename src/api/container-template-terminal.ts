@@ -64,6 +64,26 @@ export const createContainerTerminalSessionApi = (payload: ContainerTerminalSess
   );
 };
 
+export interface ContainerTerminalSessionCreateByAnalysisNodeRequest {
+  /** 分析节点主键（后端按其推导项目、容器模板与节点工作目录）。 */
+  analysis_node_id: string | number;
+  /** 前端 xterm 尺寸：新建会话直接用它建 PTY（可选）。 */
+  rows?: number;
+  cols?: number;
+  /** 会话展示名（可选）。 */
+  name?: string;
+}
+
+/** 按分析节点新建一条终端会话并立即启动容器，返回会话 ID。 */
+export const createContainerTerminalSessionByAnalysisNodeApi = (
+  payload: ContainerTerminalSessionCreateByAnalysisNodeRequest,
+) => {
+  return http.post<ContainerTerminalSessionStatus>(
+    "/container/terminal/session/create-by-analysis-node",
+    payload,
+  );
+};
+
 export interface ContainerTemplateTerminalExecRequest {
   command: string;
   /** 0（默认）= 只投递命令并立即返回；>0 = 等待命令结束（秒）。 */

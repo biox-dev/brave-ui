@@ -19,8 +19,6 @@ import PanelLayout from "@/components/common/panel-layout";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { AnalysisNodeFilesRender } from "../result-render/components/analysis-node-files-render";
 import { NodeParamsRender } from "../result-render/components/node-params-render";
-import { createContainerTerminalSessionApi } from "@/api/container-template-terminal";
-import { openBottomTerminal } from "@/layout/bottom-panel-store";
 import { formatRunDuration } from "@/utils/time";
 
 type NodeResultAsset = {
@@ -199,15 +197,6 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     // /analysis/node/stop/null 这类无效地址（按钮看起来有反应，实际什么也没停）。
     const nodeId = String(selectedSampleDetail.node?.id ?? analysis_node_id ?? "");
     const scriptId = selectedSampleDetail.node?.script_id;
-
-    // 节点详情里的 container_id 是容器模板（go_container_template_definition）的主键。
-    // 点击时先按该模板新建一条终端会话（创建即启动容器），再按会话 ID 打开底部终端标签：
-    // 会话创建与 WebSocket 连接分开，一个模板可以有多条会话，彼此独立。
-    const nodeContainerId = String(selectedSampleDetail.node?.container_id ?? "").trim();
-    const nodeTerminalTitle =
-        selectedSampleDetail.node?.name ||
-        selectedSampleDetail.node?.node_id ||
-        `AnalysisNode-${nodeId}`;
 
     // 结果区视图参数：view 与 props 一起由 resultView 决定，用 switch 代替嵌套三元，
     // 新增视图时只要补一个 case。所有视图共用底部同一个 ViewResolver。
@@ -776,40 +765,6 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                                     footer: null,
                                                 })
                                         }}>Logs</Tag>
-
-                                    {/* 底部面板终端（terminal-session）：按节点绑定的容器模板打开 / 聚焦持久终端标签。
-                                        终端容器由模板单独创建，与节点是否 running 无关，因此不做状态限制；
-                                        切页签、收起面板都不会断开 PTY，重复点击只会聚焦已有标签。 */}
-                                    <Tooltip
-                                        title={
-                                            nodeContainerId
-                                                ? `Open terminal session in the bottom panel (container template ${nodeContainerId})`
-                                                : "container_id is missing from the node detail"
-                                        }
-                                    >
-                                        <Button
-                                            size="small"
-                                            color="cyan"
-                                            variant="solid"
-                                            disabled={!nodeContainerId}
-                                            onClick={() => {
-                                                void createContainerTerminalSessionApi({
-                                                    container_template_id: nodeContainerId,
-                                                })
-                                                    .then((resp) => {
-                                                        openBottomTerminal(
-                                                            resp.data.session_id,
-                                                            resp.data.name || nodeTerminalTitle,
-                                                        );
-                                                    })
-                                                    .catch(() => {
-                                                        message.error("Failed to create terminal session");
-                                                    });
-                                            }}
-                                        >
-                                            Create Terminal
-                                        </Button>
-                                    </Tooltip>
                                 </Space>
                             </Flex>
                         </Card>
