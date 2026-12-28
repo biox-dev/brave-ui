@@ -1,5 +1,5 @@
 import { FC, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Empty, Flex, Popconfirm, Select, Space, Spin, Tag, Typography } from "antd";
+import { Button, Empty, Flex, Popconfirm, Select, Space, Spin, Tag, Tooltip, Typography } from "antd";
 import {
   CheckOutlined,
   CloseOutlined,
@@ -42,6 +42,7 @@ import {
   type AgentPermissionItem,
   type AgentProfileContext,
   type AgentQuestionItem,
+  type AgentTurnUsage,
   resumeAgentTaskApi,
   subscribeAgentSessionApi,
   unsubscribeAgentSessionApi,
@@ -185,9 +186,53 @@ interface AgentChatProps {
  *   - 用 memo 包住后，token 级追加只会重渲染「末尾那条正在流式的消息」，
  *     其余历史行引用不变直接跳过，长任务下不会掉帧。
  */
+/**
+ * 一轮对话的 token 用量行（挂在轮末，见 MessageRow 的 isTurnEnd）。
+ *
+ * 展示总量 + 缓存命中率，明细（模型 / 未缓存输入 / 缓存输入 / 缓存写入 / 输出 / 耗时）
+ * 放在 Tooltip 里，避免每轮都占一大块版面。
+ */
+const TurnUsageLine = memo(function TurnUsageLine({ usage }: { usage: AgentTurnUsage }) {
+  const input = usage.input_tokens ?? 0;
+  const output = usage.output_tokens ?? 0;
+  const cacheRead = usage.cache_read_tokens ?? 0;
+  const cacheWrite = usage.cache_creation_tokens ?? 0;
+  // 缓存命中率 = 缓存输入 / 全部输入（未缓存 + 缓存读 + 缓存写）。
+  const prompt = input + cacheRead + cacheWrite;
+  const hitRate = prompt > 0 ? Math.round((cacheRead / prompt) * 100) : 0;
+  const total = input + output;
+  const details = [
+    usage.provider ? `Provider: ${usage.provider}` : undefined,
+    usage.model ? `Model: ${usage.model}` : undefined,
+    `Uncached input: ${input.toLocaleString("en-US")}`,
+    `Cached input: ${cacheRead.toLocaleString("en-US")}`,
+    `Cache write: ${cacheWrite.toLocaleString("en-US")}`,
+    `Output: ${output.toLocaleString("en-US")}`,
+    usage.duration_ms ? `Duration: ${(usage.duration_ms / 1000).toFixed(1)}s` : undefined,
+  ].filter((line): line is string => !!line);
+
+  return (
+    <Tooltip
+      title={
+        <div style={{ fontSize: 12 }}>
+          {details.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      }
+    >
+      <Text type="secondary" style={{ fontSize: 12, marginTop: 4, cursor: "default" }}>
+        Turn usage · {total.toLocaleString("en-US")} tok · cache hit {hitRate}% · in{" "}
+        {input.toLocaleString("en-US")} / out {output.toLocaleString("en-US")}
+      </Text>
+    </Tooltip>
+  );
+});
+
 const MessageRow = memo(function MessageRow({
   message: m,
   result,
+  usage,
   conversationId,
   forkSeq,
   forking,
@@ -200,6 +245,8 @@ const MessageRow = memo(function MessageRow({
 }: {
   message: ChatMessage;
   result?: ChatMessage;
+  /** 本轮（message.taskId 对应的任务）的 token 用量；缺失时不展示 Turn usage 行。 */
+  usage?: AgentTurnUsage;
   conversationId?: string;
   /** 非空表示该行是本轮结束位置，值为此轮用于分叉的游标（该轮最大 seq）。 */
   forkSeq?: number;
@@ -297,6 +344,7 @@ const MessageRow = memo(function MessageRow({
             <AgentRefMessageText content={m.content} refs={asRecord(m.data)?.refs} />
           )}
         </div>
+        {isTurnEnd && usage && m.role === "assistant" && <TurnUsageLine usage={usage} />}
         {/* 分叉入口挂在消息内容下方：只在「每轮结束」的消息上出现，
             行高常驻以保证布局稳定，鼠标悬停该条消息时才可见
             （见文件末尾注入的 hover 样式）。 */}
@@ -415,6 +463,9 @@ const AgentChat: FC<AgentChatProps> = ({
   // Profile 上下文解析中的加载态（供刷新按钮展示）。
   const [profileContextLoading, setProfileContextLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // 每轮用量：taskID → 用量（后端 /agent/session/get 的 task_usages 回填），
+  // 与消息分开存：用量是「一轮任务」的属性，一轮的多条消息共用同一份。
+  const [taskUsages, setTaskUsages] = useState<Record<string, AgentTurnUsage>>({});
   // 当前会话是否还有更早的历史消息（向上滚动时继续加载）。
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   // 向上加载更早消息的进行中状态（顶部展示 loading）。
@@ -586,6 +637,7 @@ const AgentChat: FC<AgentChatProps> = ({
   const applySessionPage = useCallback((conv: AgentConversationItem) => {
     loadedConvIdRef.current = conv.id;
     setMessages(mapMessages(conv));
+    setTaskUsages(conv.task_usages ?? {});
     setHasMoreMessages(!!conv.has_more);
     oldestSeqRef.current = conv.next_cursor ?? 0;
     scrollRestoreRef.current = null;
@@ -618,6 +670,10 @@ const AgentChat: FC<AgentChatProps> = ({
         const seen = new Set(prev.map((m) => m.id));
         return [...older.filter((m) => !seen.has(m.id)), ...prev];
       });
+      // 更早一页的轮次用量合并进来（同 taskID 以新到的为准）。
+      if (conv.task_usages) {
+        setTaskUsages((prev) => ({ ...prev, ...conv.task_usages }));
+      }
       scrollRestoreRef.current = restore;
       setHasMoreMessages(!!conv.has_more);
       if (conv.next_cursor) oldestSeqRef.current = conv.next_cursor;
@@ -967,6 +1023,7 @@ const AgentChat: FC<AgentChatProps> = ({
     setConversationId(undefined);
     setCurrentTaskId(undefined);
     setMessages([]);
+    setTaskUsages({});
     // 新建会话：重置分页状态，避免把上个会话的游标带入。
     setHasMoreMessages(false);
     oldestSeqRef.current = 0;
@@ -1076,6 +1133,8 @@ const AgentChat: FC<AgentChatProps> = ({
           appendTaskError(nextMessages, turn.taskId, conv.active_task?.error);
         }
         setMessages(nextMessages);
+        // 轮次结束即带上本轮的用量（后端在任务终态前已写入 agent_tasks.usage）。
+        setTaskUsages(conv.task_usages ?? {});
         historyApplied = true;
         // 终态后按快照同步「是否可续跑」（failed / canceled 且保留检查点）。
         applySessionSnapshot(conv);
@@ -1733,6 +1792,7 @@ const AgentChat: FC<AgentChatProps> = ({
                   key={m.id}
                   message={m}
                   result={result}
+                  usage={forkSeq !== undefined && m.taskId ? taskUsages[m.taskId] : undefined}
                   conversationId={conversationId}
                   forkSeq={forkSeq}
                   forking={forkingFromSeq === forkSeq}

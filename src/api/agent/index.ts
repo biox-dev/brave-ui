@@ -285,6 +285,11 @@ export interface AgentConversationItem {
   has_more?: boolean;
   /** 向上翻页游标：下次请求传 before_seq=next_cursor。 */
   next_cursor?: number;
+  /**
+   * 本页消息涉及的每一轮的模型用量概览（key = 消息的 task_id，对应后端 service.SessionDetail.TaskUsages）。
+   * 用量落在 agent_tasks 上（一轮任务一行），前端按 task_id 在轮末展示「Turn usage」。
+   */
+  task_usages?: Record<string, AgentTurnUsage>;
   /** 当前会话产出的资源类型（由 Agent 工具在创建成功时写入，UI 手动创建不写入）。 */
   resources?: AgentSessionResourceType[];
   created_at: string;
@@ -304,6 +309,24 @@ export interface AgentActiveTaskStatus {
 export interface AgentSessionUser {
   id: string;
   username?: string;
+}
+
+/**
+ * 一轮对话（一个任务）的模型 token 用量（对应后端 agenttypes.TurnUsage）。
+ *
+ * 口径：input_tokens 只统计未命中缓存的输入，缓存命中 / 写入分别记在
+ * cache_read_tokens / cache_creation_tokens，三者互不重叠。
+ */
+export interface AgentTurnUsage {
+  provider?: string;
+  model?: string;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens?: number;
+  /** 写入缓存的输入（Anthropic cache write）；其他厂商通常为 0。 */
+  cache_creation_tokens?: number;
+  /** 本轮墙钟耗时（毫秒）。 */
+  duration_ms?: number;
 }
 
 export interface AgentConversationMessageItem {
