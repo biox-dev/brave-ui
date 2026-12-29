@@ -2,7 +2,11 @@ import type { FC } from 'react';
 import GenericToolView from './generic/generic-view';
 import ExecView from './exec/exec-view';
 import GetScriptView from './script/get-script-view';
+import CreateScriptView from './script/create-script-view';
+import UpdateScriptView from './script/update-script-view';
 import GetWorkflowView from './workflow/get-workflow-view';
+import CreateWorkflowView from './workflow/create-workflow-view';
+import UpdateWorkflowView from './workflow/update-workflow-view';
 import ListProjectAnalysisWorkflowView from './analysis/list-project-analysis-workflow-view';
 import ListProjectAnalysisNodeView from './analysis/list-project-analysis-node-view';
 import type { ToolCallViewComponent, ToolCallViewContext } from './core/types';
@@ -23,7 +27,11 @@ import {
 const TOOL_VIEWS: Record<string, ToolCallViewComponent> = {
   exec: ExecView,
   get_script: GetScriptView,
+  create_script: CreateScriptView,
+  update_script: UpdateScriptView,
   get_workflow: GetWorkflowView,
+  create_workflow: CreateWorkflowView,
+  update_workflow: UpdateWorkflowView,
   list_project_analysis_workflow: ListProjectAnalysisWorkflowView,
   list_project_analysis_node: ListProjectAnalysisNodeView,
 };
@@ -45,9 +53,54 @@ const TOOL_PREVIEWS: Record<
     const id = stripRefPrefix(readString(input, 'script_id'), '@script:');
     return id ? `script #${id}` : undefined;
   },
+  create_script: (input) => {
+    const name = (readString(input, 'name') ?? '').trim();
+    const scriptType = (readString(input, 'script_type') ?? '').trim();
+    const parts: string[] = [];
+    if (name) parts.push(`"${name}"`);
+    if (scriptType) parts.push(scriptType);
+    return parts.length > 0 ? `new script · ${parts.join(' · ')}` : 'new script';
+  },
+  update_script: (input) => {
+    const id = stripRefPrefix(readString(input, 'script_id'), '@script:');
+    const parts: string[] = [];
+    if (id && id !== '0') parts.push(`script #${id}`);
+    const file = (readString(input, 'file') ?? '').trim();
+    if (file) parts.push(`file ${file}`);
+    if (
+      (readString(input, 'old_string') ?? '').trim() !== '' ||
+      (readString(input, 'new_string') ?? '').trim() !== ''
+    ) {
+      parts.push('text edit');
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'update script';
+  },
   get_workflow: (input) => {
     const id = stripRefPrefix(readString(input, 'workflow_id'), '@workflow:');
     return id ? `workflow #${id}` : undefined;
+  },
+  create_workflow: (input) => {
+    const name = (readString(input, 'name') ?? '').trim();
+    const category = (readString(input, 'category') ?? '').trim();
+    const parts: string[] = [];
+    if (name) parts.push(`"${name}"`);
+    if (category) parts.push(category);
+    return parts.length > 0 ? `new workflow · ${parts.join(' · ')}` : 'new workflow';
+  },
+  update_workflow: (input) => {
+    const id = stripRefPrefix(readString(input, 'workflow_id'), '@workflow:');
+    const parts: string[] = [];
+    if (id && id !== '0') parts.push(`workflow #${id}`);
+    const file = (readString(input, 'file') ?? '').trim();
+    if (file) parts.push(`file ${file}`);
+    if (input?.dag_definition) parts.push('dag');
+    if (
+      (readString(input, 'old_string') ?? '').trim() !== '' ||
+      (readString(input, 'new_string') ?? '').trim() !== ''
+    ) {
+      parts.push('text edit');
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'update workflow';
   },
   list_project_analysis_workflow: (input) => {
     const parts: string[] = [];

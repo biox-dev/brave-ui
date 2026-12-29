@@ -1,6 +1,7 @@
 import type { CSSProperties, FC, ReactNode } from 'react';
 import { Flex, Tag, Typography } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
+import Markdown from '@/components/markdown';
 
 const { Text } = Typography;
 
@@ -153,4 +154,44 @@ export const ToolLoading: FC<{ text: string }> = ({ text }) => (
       {text}
     </Text>
   </Flex>
+);
+
+/** 可展开的详情区（默认折叠，避免详情区太长）。 */
+export const ExpandableBlock: FC<{ title: ReactNode; children: ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <details style={{ minWidth: 0 }}>
+    <summary
+      style={{
+        cursor: 'pointer',
+        color: '#8c8c8c',
+        fontSize: 11,
+        userSelect: 'none',
+        padding: '2px 0',
+      }}
+    >
+      {title}
+    </summary>
+    <div style={{ paddingTop: 6 }}>{children}</div>
+  </details>
+);
+
+/** Markdown 正文面板（README 等人类可读文档）。 */
+export const MarkdownPanel: FC<{ text: string; maxHeight?: number | string }> = ({
+  text,
+  maxHeight = '40vh',
+}) => (
+  <div
+    style={{
+      maxHeight,
+      overflow: 'auto',
+      padding: '4px 8px',
+      borderRadius: 6,
+      background: '#fafafa',
+      border: '1px solid #f0f0f0',
+    }}
+  >
+    <Markdown data={text} />
+  </div>
 );

@@ -1,7 +1,9 @@
-import type { FC, ReactNode } from 'react';
+import type { FC } from 'react';
 import { Flex, Tag, Typography } from 'antd';
 import { CodePanel, MetaTag } from '../core/shared';
 import { asRecord, prettyValue } from '../core/utils';
+
+export { ExpandableBlock } from '../core/shared';
 
 const { Text } = Typography;
 
@@ -109,27 +111,6 @@ export const FilterTags: FC<{ items: Array<{ label: string; value?: string }> }>
     </Flex>
   );
 };
-
-/** 可展开的详情区（默认折叠，避免列表项太长）。 */
-export const ExpandableBlock: FC<{ title: ReactNode; children: ReactNode }> = ({
-  title,
-  children,
-}) => (
-  <details style={{ minWidth: 0 }}>
-    <summary
-      style={{
-        cursor: 'pointer',
-        color: '#8c8c8c',
-        fontSize: 11,
-        userSelect: 'none',
-        padding: '2px 0',
-      }}
-    >
-      {title}
-    </summary>
-    <div style={{ paddingTop: 6 }}>{children}</div>
-  </details>
-);
 
 /** request_param 对象（非空时展示），格式化 JSON。 */
 export const RequestParamBlock: FC<{ value?: unknown }> = ({ value }) => {

@@ -60,6 +60,18 @@ export function readRecordArray(
   return out;
 }
 
+/** 读取字符串数组字段，过滤空串与非字符串项。 */
+export function readStringArray(
+  record: Record<string, unknown> | null,
+  key: string,
+): string[] {
+  const raw = record?.[key];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    .map((item) => item.trim());
+}
+
 /** 剥离界面引用 chip 的前缀（如 @script: / @workflow:），返回裸 ID。 */
 export function stripRefPrefix(raw: string | undefined, prefix: string): string {
   const value = (raw ?? '').trim();

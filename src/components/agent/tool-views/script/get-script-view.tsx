@@ -4,7 +4,6 @@ import type { ToolCallViewContext } from '../core/types';
 import {
   CodePanel,
   MetaTag,
-  PathRow,
   ToolLoading,
   ToolPlaceholder,
   ToolSection,
@@ -16,6 +15,7 @@ import {
 } from '../core/resource-files';
 import type { ResourceFileEntry } from '../core/resource-files';
 import { readString } from '../core/utils';
+import { ScriptOverview } from './shared';
 
 const { Text } = Typography;
 
@@ -23,6 +23,7 @@ const KNOWN_FILES = ['script_file', 'io_schema', 'readme'] as const;
 
 interface ScriptDetailView {
   scriptID?: string;
+  scriptKey?: string;
   scriptName?: string;
   description?: string;
   scriptType?: string;
@@ -59,6 +60,7 @@ function parseScriptDetail(context: ToolCallViewContext): ScriptDetailView {
 
   return {
     scriptID: outputID || inputID || undefined,
+    scriptKey: readString(out, 'script_key') || undefined,
     scriptName: readString(out, 'script_name'),
     description: readString(out, 'description'),
     scriptType: readString(out, 'script_type'),
@@ -74,63 +76,6 @@ function parseScriptDetail(context: ToolCallViewContext): ScriptDetailView {
     ]),
   };
 }
-
-const ScriptOverview: FC<{ detail: ScriptDetailView }> = ({ detail }) => {
-  const meta = detail.scriptID || detail.scriptName || detail.scriptType
-    || detail.containerTemplateID || detail.description;
-  const paths = [
-    { label: 'Script file', value: detail.scriptFilePath },
-    { label: 'IO schema', value: detail.ioSchemaPath },
-    { label: 'README', value: detail.readmeFile },
-    { label: 'Remote', value: detail.remoteURL },
-  ].filter((item): item is { label: string; value: string } => !!item.value);
-
-  if (!meta && paths.length === 0) return null;
-
-  return (
-    <ToolSection title="Script">
-      <Flex vertical gap={8} style={{ minWidth: 0 }}>
-        {meta && (
-          <Flex vertical gap={6}>
-            {detail.scriptName && (
-              <Text strong style={{ fontSize: 14 }}>
-                {detail.scriptName}
-              </Text>
-            )}
-            <Flex align="center" gap={6} wrap>
-              {detail.scriptID && (
-                <MetaTag label="id" value={`#${detail.scriptID}`} mono title="Script ID" />
-              )}
-              {detail.scriptType && (
-                <MetaTag label="type" value={detail.scriptType} color="blue" />
-              )}
-              {detail.containerTemplateID && (
-                <MetaTag
-                  label="container"
-                  value={`#${detail.containerTemplateID}`}
-                  mono
-                  title="Container template ID"
-                />
-              )}
-            </Flex>
-            {detail.description && (
-              <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>
-                {detail.description}
-              </Text>
-            )}
-          </Flex>
-        )}
-        {paths.length > 0 && (
-          <Flex vertical gap={4}>
-            {paths.map((item) => (
-              <PathRow key={item.label} label={item.label} value={item.value} />
-            ))}
-          </Flex>
-        )}
-      </Flex>
-    </ToolSection>
-  );
-};
 
 const ExecutingView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const requestedID = normalizeScriptID(readString(context.inputRecord, 'script_id') ?? '');
@@ -193,7 +138,7 @@ const GetScriptView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
           }
         />
       )}
-      <ScriptOverview detail={detail} />
+      <ScriptOverview summary={detail} title="Script" />
       {out ? (
         (!errorText || detail.files.length > 0) && <ResourceFileList files={detail.files} />
       ) : (

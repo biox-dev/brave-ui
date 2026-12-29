@@ -5,7 +5,6 @@ import {
   CodePanel,
   MetaTag,
   MONOSPACE,
-  PathRow,
   ToolLoading,
   ToolPlaceholder,
   ToolSection,
@@ -24,6 +23,7 @@ import {
   readString,
   stripRefPrefix,
 } from '../core/utils';
+import { WorkflowOverview } from './shared';
 
 const { Text } = Typography;
 
@@ -83,62 +83,6 @@ function parseWorkflowDetail(context: ToolCallViewContext): WorkflowDetailView {
     ]),
   };
 }
-
-const WorkflowOverview: FC<{ detail: WorkflowDetailView }> = ({ detail }) => {
-  const hasContent = detail.workflowID || detail.name || detail.description || detail.category
-    || detail.workflowKey || detail.nodeCount !== undefined || detail.edgeCount !== undefined;
-  const paths = [
-    { label: 'Directory', value: detail.workflowDir },
-    { label: 'DAG file', value: detail.dagDefinitionPath },
-    { label: 'README', value: detail.readmeFile },
-    { label: 'Remote', value: detail.remoteURL },
-  ].filter((item): item is { label: string; value: string } => !!item.value);
-
-  if (!hasContent && paths.length === 0) return null;
-
-  return (
-    <ToolSection title="Workflow">
-      <Flex vertical gap={8} style={{ minWidth: 0 }}>
-        {hasContent && (
-          <Flex vertical gap={6}>
-            {detail.name && (
-              <Text strong style={{ fontSize: 14 }}>
-                {detail.name}
-              </Text>
-            )}
-            <Flex align="center" gap={6} wrap>
-              {detail.workflowID && (
-                <MetaTag label="id" value={`#${detail.workflowID}`} mono title="Workflow ID" />
-              )}
-              {detail.category && <MetaTag label="category" value={detail.category} color="blue" />}
-              {(detail.name || detail.workflowKey) && detail.nodeCount !== undefined && (
-                <MetaTag label="nodes" value={detail.nodeCount} title="DAG node count" />
-              )}
-              {(detail.name || detail.workflowKey) && detail.edgeCount !== undefined && (
-                <MetaTag label="edges" value={detail.edgeCount} title="DAG edge count" />
-              )}
-              {detail.workflowKey && (
-                <MetaTag label="key" value={detail.workflowKey} mono title="Workflow directory key" />
-              )}
-            </Flex>
-            {detail.description && (
-              <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>
-                {detail.description}
-              </Text>
-            )}
-          </Flex>
-        )}
-        {paths.length > 0 && (
-          <Flex vertical gap={4}>
-            {paths.map((item) => (
-              <PathRow key={item.label} label={item.label} value={item.value} labelWidth={76} />
-            ))}
-          </Flex>
-        )}
-      </Flex>
-    </ToolSection>
-  );
-};
 
 const WorkflowScripts: FC<{ scripts: Record<string, unknown>[] }> = ({ scripts }) => {
   if (scripts.length === 0) return null;
@@ -261,7 +205,7 @@ const GetWorkflowView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
           }
         />
       )}
-      <WorkflowOverview detail={detail} />
+      <WorkflowOverview summary={detail} />
       {out ? (
         <>
           <WorkflowScripts scripts={detail.scripts} />
