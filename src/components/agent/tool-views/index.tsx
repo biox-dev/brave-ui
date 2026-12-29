@@ -1,8 +1,18 @@
 import type { FC } from 'react';
-import GenericToolView from './generic-view';
-import ExecView from './exec-view';
-import type { ToolCallViewComponent, ToolCallViewContext } from './types';
-import { asJsonRecord, readString } from './utils';
+import GenericToolView from './generic/generic-view';
+import ExecView from './exec/exec-view';
+import GetScriptView from './script/get-script-view';
+import GetWorkflowView from './workflow/get-workflow-view';
+import ListProjectAnalysisWorkflowView from './analysis/list-project-analysis-workflow-view';
+import ListProjectAnalysisNodeView from './analysis/list-project-analysis-node-view';
+import type { ToolCallViewComponent, ToolCallViewContext } from './core/types';
+import {
+  asJsonRecord,
+  readBoolean,
+  readNumber,
+  readString,
+  stripRefPrefix,
+} from './core/utils';
 
 /**
  * 工具专属视图注册表：key = 工具名（后端注册名）。
@@ -12,6 +22,10 @@ import { asJsonRecord, readString } from './utils';
  */
 const TOOL_VIEWS: Record<string, ToolCallViewComponent> = {
   exec: ExecView,
+  get_script: GetScriptView,
+  get_workflow: GetWorkflowView,
+  list_project_analysis_workflow: ListProjectAnalysisWorkflowView,
+  list_project_analysis_node: ListProjectAnalysisNodeView,
 };
 
 /**
@@ -26,6 +40,41 @@ const TOOL_PREVIEWS: Record<
   exec: (input) => {
     const command = (readString(input, 'command') ?? '').trim();
     return command.split('\n').find((line) => line.trim() !== '')?.trim();
+  },
+  get_script: (input) => {
+    const id = stripRefPrefix(readString(input, 'script_id'), '@script:');
+    return id ? `script #${id}` : undefined;
+  },
+  get_workflow: (input) => {
+    const id = stripRefPrefix(readString(input, 'workflow_id'), '@workflow:');
+    return id ? `workflow #${id}` : undefined;
+  },
+  list_project_analysis_workflow: (input) => {
+    const parts: string[] = [];
+    const keyword = (readString(input, 'keyword') ?? '').trim();
+    if (keyword) parts.push(`"${keyword}"`);
+    const workflowID = stripRefPrefix(readString(input, 'workflow_id'), '@workflow:');
+    if (workflowID) parts.push(`workflow #${workflowID}`);
+    const jobStatus = (readString(input, 'job_status') ?? '').trim();
+    if (jobStatus) parts.push(jobStatus);
+    const cacheType = readNumber(input, 'cache_type');
+    if (cacheType) parts.push(`cache ${cacheType}`);
+    return parts.length > 0 ? `analysis runs · ${parts.join(' · ')}` : 'analysis runs';
+  },
+  list_project_analysis_node: (input) => {
+    const parts: string[] = [];
+    const keyword = (readString(input, 'keyword') ?? '').trim();
+    if (keyword) parts.push(`"${keyword}"`);
+    const analysisID = stripRefPrefix(readString(input, 'analysis_id'), '@analysis:');
+    if (analysisID) parts.push(`analysis #${analysisID}`);
+    const workflowID = stripRefPrefix(readString(input, 'workflow_id'), '@workflow:');
+    if (workflowID) parts.push(`workflow #${workflowID}`);
+    const scriptID = stripRefPrefix(readString(input, 'script_id'), '@script:');
+    if (scriptID) parts.push(`script #${scriptID}`);
+    const status = (readString(input, 'status') ?? '').trim();
+    if (status) parts.push(status);
+    if (readBoolean(input, 'current_session')) parts.push('this session');
+    return parts.length > 0 ? `analysis nodes · ${parts.join(' · ')}` : 'analysis nodes';
   },
 };
 

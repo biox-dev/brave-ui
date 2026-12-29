@@ -2,9 +2,9 @@ import type { FC } from 'react';
 import { Flex } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import UnifiedDiff from '@/components/common/unified-diff';
-import type { ToolCallViewContext } from './types';
-import { CodePanel, ToolPlaceholder, ToolSection } from './shared';
-import { prettyValue } from './utils';
+import type { ToolCallViewContext } from '../core/types';
+import { CodePanel, ToolPlaceholder, ToolSection } from '../core/shared';
+import { prettyValue } from '../core/utils';
 
 type DiffMetadata = { diff: string; additions?: number; removals?: number };
 

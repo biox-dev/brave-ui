@@ -1,5 +1,6 @@
 import type { CSSProperties, FC, ReactNode } from 'react';
 import { Flex, Tag, Typography } from 'antd';
+import { LoadingOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
 
@@ -117,6 +118,39 @@ export const Metric: FC<{ label: string; value: ReactNode; mono?: boolean; title
     </Text>
     <Text style={{ fontSize: 12, fontFamily: mono ? MONOSPACE : undefined }} ellipsis>
       {value}
+    </Text>
+  </Flex>
+);
+
+/** 路径行：小标题 + 等宽可复制路径（超长省略，hover 显示完整路径）。 */
+export const PathRow: FC<{ label: string; value?: string; labelWidth?: number }> = ({
+  label,
+  value,
+  labelWidth = 72,
+}) => {
+  if (!value) return null;
+  return (
+    <Flex align="baseline" gap={8} style={{ minWidth: 0 }}>
+      <Text type="secondary" style={{ fontSize: 11, width: labelWidth, flexShrink: 0 }}>
+        {label}
+      </Text>
+      <Text
+        style={{ fontSize: 12, fontFamily: MONOSPACE, flex: 1, minWidth: 0 }}
+        ellipsis={{ tooltip: value }}
+        copyable={{ text: value, tooltips: ['Copy', 'Copied'] }}
+      >
+        {value}
+      </Text>
+    </Flex>
+  );
+};
+
+/** 执行中文案（旋转图标 + 提示）。 */
+export const ToolLoading: FC<{ text: string }> = ({ text }) => (
+  <Flex align="center" gap={6} style={{ padding: '4px 0' }}>
+    <LoadingOutlined style={{ color: '#1677ff' }} />
+    <Text type="secondary" style={{ fontSize: 12 }}>
+      {text}
     </Text>
   </Flex>
 );

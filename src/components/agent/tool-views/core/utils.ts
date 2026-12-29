@@ -38,6 +38,38 @@ export function readString(record: Record<string, unknown> | null, key: string):
   return undefined;
 }
 
+/** 读取主键字段：空串与 "0" 均视为「无此关联」。 */
+export function readID(record: Record<string, unknown> | null, key: string): string | undefined {
+  const value = readString(record, key)?.trim();
+  if (!value || value === '0') return undefined;
+  return value;
+}
+
+/** 读取对象数组字段，过滤非对象项。 */
+export function readRecordArray(
+  record: Record<string, unknown> | null,
+  key: string,
+): Record<string, unknown>[] {
+  const raw = record?.[key];
+  if (!Array.isArray(raw)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (const item of raw) {
+    const obj = asRecord(item);
+    if (obj) out.push(obj);
+  }
+  return out;
+}
+
+/** 剥离界面引用 chip 的前缀（如 @script: / @workflow:），返回裸 ID。 */
+export function stripRefPrefix(raw: string | undefined, prefix: string): string {
+  const value = (raw ?? '').trim();
+  if (!value) return '';
+  if (value.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return value.slice(prefix.length).trim();
+  }
+  return value;
+}
+
 /** 读取数字字段（兼容后端把数字序列化成字符串的情况）。 */
 export function readNumber(record: Record<string, unknown> | null, key: string): number | undefined {
   const value = record?.[key];

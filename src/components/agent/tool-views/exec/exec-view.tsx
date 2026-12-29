@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { Flex, Tag, Typography } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
-import type { ToolCallViewContext } from './types';
+import type { ToolCallViewContext } from '../core/types';
 import {
   CodePanel,
   MetaTag,
@@ -9,13 +9,13 @@ import {
   MONOSPACE,
   ToolPlaceholder,
   ToolSection,
-} from './shared';
+} from '../core/shared';
 import {
   formatDurationSeconds,
   readBoolean,
   readNumber,
   readString,
-} from './utils';
+} from '../core/utils';
 
 const { Text } = Typography;
 
