@@ -31,7 +31,8 @@ const CODE_TONES: Record<CodeTone, CSSProperties> = {
 /**
  * 工具视图的小节容器：标题行（可带右侧附属信息）+ 内容。
  *
- * 所有工具视图共用它，保证 Input / Output / 参数区等区块的间距与字号一致。
+ * 顶层的 Input / Output 分区由 `core/layout.tsx` 的 `ToolViewShell` 统一渲染，
+ * 这里用于分区内部的子小节（Metadata / Changed / Output files 等），保证间距与字号一致。
  */
 export const ToolSection: FC<{
   title: ReactNode;

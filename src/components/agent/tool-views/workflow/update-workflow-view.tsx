@@ -1,14 +1,10 @@
 import type { FC } from 'react';
-import { Alert, Flex, Typography } from 'antd';
+import { Flex, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { MetaTag, ToolLoading, ToolSection } from '../core/shared';
 import { ChangedFields, FileEditInput, WarningsBlock } from '../core/result';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import { readString, readStringArray, stripRefPrefix } from '../core/utils';
 import { DagDefinitionInput, WorkflowOverview, parseWorkflowWriteSummary } from './shared';
 
@@ -38,7 +34,7 @@ const UpdateWorkflowInputView: FC<{ input: Record<string, unknown> | null }> = (
   return (
     <Flex vertical gap={12}>
       {hasMeta && (
-        <ToolSection title="Input · Target">
+        <ToolSection title="Target">
           <Flex vertical gap={6} style={{ minWidth: 0 }}>
             {workflowID && (
               <Flex align="center" gap={6} wrap>
@@ -74,82 +70,47 @@ const UpdateWorkflowInputView: FC<{ input: Record<string, unknown> | null }> = (
   );
 };
 
-const ExecutingView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const workflowID = stripRefPrefix(
-    readString(context.inputRecord, 'workflow_id'),
-    '@workflow:',
-  );
-  return (
-    <ToolSection title="Workflow">
-      <ToolLoading
-        text={workflowID ? `Updating workflow #${workflowID}…` : 'Updating workflow…'}
-      />
-    </ToolSection>
-  );
-};
-
 /**
  * `update_workflow` 的工具视图。
  *
- * 上方展示入参（更新目标、元数据修改、DAG 定义或文件编辑详情），
- * 下方展示写入结果（更新后的工作流概要 + Changed + Warnings）或错误信息。
+ * 统一走 `ToolViewShell`：Input 展示更新目标 / 元数据修改 / DAG 定义或文件编辑详情，
+ * Output 展示写入结果（更新后的工作流概要 + Changed + Warnings），底部保留 Raw payload。
  */
 const UpdateWorkflowView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  if (context.executing) return <ExecutingView context={context} />;
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() || (context.isError && !out ? outputText : '');
-
+  const error = readOutputError(context);
   const summary = parseWorkflowWriteSummary(out);
   const changed = readStringArray(out, 'changed');
   const warnings = readStringArray(out, 'warnings');
+  const workflowID = stripRefPrefix(readString(context.inputRecord, 'workflow_id'), '@workflow:');
 
-  if (!outputText) {
-    return (
-      <Flex vertical gap={16}>
-        <UpdateWorkflowInputView input={context.inputRecord} />
-        <ToolSection title="Workflow">
-          <ToolPlaceholder text="No output" />
+  const output = out ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
+      <WorkflowOverview summary={summary} title="Updated workflow" />
+      {changed.length > 0 && (
+        <ToolSection title="Changed">
+          <ChangedFields changed={changed} />
         </ToolSection>
-      </Flex>
-    );
-  }
+      )}
+      <WarningsBlock warnings={warnings} />
+    </Flex>
+  ) : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16}>
-      <UpdateWorkflowInputView input={context.inputRecord} />
-
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="Update workflow failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
+    <ToolViewShell
+      context={context}
+      input={
+        context.inputRecord ? <UpdateWorkflowInputView input={context.inputRecord} /> : undefined
+      }
+      output={output}
+      outputLabel="Workflow"
+      executing={
+        <ToolLoading
+          text={workflowID ? `Updating workflow #${workflowID}…` : 'Updating workflow…'}
         />
-      )}
-
-      {out && (
-        <>
-          <WorkflowOverview summary={summary} title="Updated workflow" />
-          {changed.length > 0 && (
-            <ToolSection title="Changed">
-              <ChangedFields changed={changed} />
-            </ToolSection>
-          )}
-          <WarningsBlock warnings={warnings} />
-        </>
-      )}
-
-      {!out && !errorText && (
-        <ToolSection title="Output">
-          <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
-        </ToolSection>
-      )}
-    </Flex>
+      }
+      errorTitle="Update workflow failed"
+    />
   );
 };
 

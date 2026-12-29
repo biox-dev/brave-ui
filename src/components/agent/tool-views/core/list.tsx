@@ -2,11 +2,11 @@ import { Fragment } from 'react';
 import type { CSSProperties, FC, ReactNode } from 'react';
 import { Alert, Flex, Tag, Typography } from 'antd';
 import type { ToolCallViewComponent, ToolCallViewContext } from './types';
-import { CodePanel, MetaTag, ToolLoading, ToolPlaceholder, ToolSection } from './shared';
+import { MetaTag, ToolLoading, ToolPlaceholder } from './shared';
 import { FilterTags } from './status';
-import { RawPayloadBlock, ToolErrorAlert, readOutputError } from './output';
+import { readOutputError } from './output';
+import { ToolViewShell } from './layout';
 import {
-  prettyValue,
   readBoolean,
   readID,
   readNumber,
@@ -67,8 +67,6 @@ export interface ListViewSpec {
   headerExtra?: (out: Record<string, unknown> | null) => ReactNode;
   /** 错误横幅标题（缺省 `<title> failed`）。 */
   errorTitle?: string;
-  /** 入参缺失 / 纯文本输出时展示的兜底标题（缺省 `Output`）。 */
-  fallbackTitle?: string;
 }
 
 /** 列表头部自动识别的结构化标签（project / total / 分页 / 截断等）。 */
@@ -128,7 +126,7 @@ const ListHeaderTags: FC<{ out: Record<string, unknown> | null; extra?: ReactNod
 
 /**
  * 通用列表视图：把「列表类工具输出」（对象数组 + total / 分页 / message / error）渲染成
- * 统一的「头部标签 + 过滤条件 + 卡片列表」结构。
+ * 统一的「Input（过滤条件）+ Output（头部标签 + 卡片列表）+ Raw payload」结构。
  *
  * 绝大多数 list_* / page_* 工具只有「数组字段名」和「单条卡片」两处差异，
  * 用 `createListToolView` 声明即可复用同一套布局、错误处理与原始 payload 折叠块。
@@ -138,80 +136,54 @@ export const ListToolView: FC<{ context: ToolCallViewContext; spec: ListViewSpec
   spec,
 }) => {
   const filters = spec.filters?.(context.inputRecord) ?? [];
-
-  if (context.executing) {
-    return (
-      <ToolSection title={spec.title}>
-        <Flex vertical gap={8}>
-          <ToolLoading text={spec.executingText} />
-          {filters.length > 0 && <FilterTags items={filters} />}
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title={spec.title}>
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
   const out = context.outputRecord;
   const error = readOutputError(context);
   const items = readRecordArray(out, spec.itemsKey);
   const message = (readString(out, 'message') ?? '').trim();
   const hasMore =
     readBoolean(out, 'has_more') === true || readBoolean(out, 'truncated') === true;
+  const showList = !!out && (!error || items.length > 0);
+
+  let output: ReactNode;
+  if (context.executing) {
+    output = undefined; // 由 shell 的执行中占位接管
+  } else if (showList) {
+    output = (
+      <Flex vertical gap={10} style={{ minWidth: 0 }}>
+        {message && !error && (
+          <Alert type={hasMore ? 'warning' : 'info'} showIcon message={message} />
+        )}
+        {items.length === 0 ? (
+          <ToolPlaceholder text={spec.emptyText} />
+        ) : (
+          <Flex vertical gap={8}>
+            {items.map((item, index) => (
+              <Fragment key={spec.itemKey?.(item, index) ?? readID(item, 'id') ?? index}>
+                {spec.renderItem(item, index)}
+              </Fragment>
+            ))}
+          </Flex>
+        )}
+      </Flex>
+    );
+  } else if (out && error) {
+    output = null; // 错误已由错误横幅展示
+  } else {
+    output = undefined; // 纯文本 / 空输出交给 shell 默认渲染
+  }
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && (
-        <ToolErrorAlert title={spec.errorTitle ?? `${spec.title} failed`} message={error} />
-      )}
-      {out && (!error || items.length > 0) ? (
-        <ToolSection
-          title={spec.title}
-          extra={<ListHeaderTags out={out} extra={spec.headerExtra?.(out)} />}
-        >
-          <Flex vertical gap={10} style={{ minWidth: 0 }}>
-            {filters.length > 0 && <FilterTags items={filters} />}
-            {message && !error && (
-              <Alert type={hasMore ? 'warning' : 'info'} showIcon message={message} />
-            )}
-            {items.length === 0 ? (
-              <ToolPlaceholder text={spec.emptyText} />
-            ) : (
-              <Flex vertical gap={8}>
-                {items.map((item, index) => (
-                  <Fragment key={spec.itemKey?.(item, index) ?? readID(item, 'id') ?? index}>
-                    {spec.renderItem(item, index)}
-                  </Fragment>
-                ))}
-              </Flex>
-            )}
-          </Flex>
-        </ToolSection>
-      ) : (
-        !out &&
-        !error && (
-          <ToolSection title={spec.fallbackTitle ?? 'Output'}>
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          </ToolSection>
-        )
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={filters.length > 0 ? <FilterTags items={filters} /> : undefined}
+      output={output}
+      outputLabel={spec.title}
+      outputHeaderExtra={
+        showList ? <ListHeaderTags out={out} extra={spec.headerExtra?.(out)} /> : undefined
+      }
+      executing={<ToolLoading text={spec.executingText} />}
+      errorTitle={spec.errorTitle ?? `${spec.title} failed`}
+    />
   );
 };
 

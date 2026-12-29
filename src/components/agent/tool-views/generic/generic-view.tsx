@@ -1,10 +1,7 @@
 import type { FC } from 'react';
-import { Flex } from 'antd';
-import { LoadingOutlined } from '@ant-design/icons';
 import UnifiedDiff from '@/components/common/unified-diff';
 import type { ToolCallViewContext } from '../core/types';
-import { CodePanel, ToolPlaceholder, ToolSection } from '../core/shared';
-import { prettyValue } from '../core/utils';
+import { ToolViewShell } from '../core/layout';
 
 type DiffMetadata = { diff: string; additions?: number; removals?: number };
 
@@ -27,40 +24,22 @@ function parseDiffMetadata(metadata: unknown): DiffMetadata | null {
 /**
  * 通用工具视图：没有专属视图的工具都走这里。
  *
- * 上 Input（入参 JSON / 原文）+ 下 Output（结果正文），
+ * 统一走 `ToolViewShell`：Input（入参 JSON / 原文）+ Output（结果正文）+ Raw payload；
  * edit / write 这类带 metadata.diff 的结果改用 Diff 呈现。
  */
 const GenericToolView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const inputText = prettyValue(context.inputRecord ?? context.input);
-  const outputText = context.output.trim();
   // metadata 里的 diff 只用于 edit / write 类结果；错误结果不再展示 diff。
   const diffMeta = context.isError ? null : parseDiffMetadata(context.metadata);
 
   return (
-    <Flex vertical gap={12}>
-      <ToolSection title="Input">
-        {inputText ? (
-          <CodePanel text={inputText} />
-        ) : (
-          <ToolPlaceholder text="No input" />
-        )}
-      </ToolSection>
-
-      <ToolSection title="Output">
-        {context.executing ? (
-          <Flex align="center" gap={6} style={{ padding: '4px 0' }}>
-            <LoadingOutlined style={{ color: '#1677ff' }} />
-            <ToolPlaceholder text="Executing..." />
-          </Flex>
-        ) : diffMeta ? (
+    <ToolViewShell
+      context={context}
+      output={
+        diffMeta ? (
           <UnifiedDiff diff={diffMeta.diff} bordered={false} maxHeight="40vh" />
-        ) : outputText ? (
-          <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
-        ) : (
-          <ToolPlaceholder text="No output" />
-        )}
-      </ToolSection>
-    </Flex>
+        ) : undefined
+      }
+    />
   );
 };
 

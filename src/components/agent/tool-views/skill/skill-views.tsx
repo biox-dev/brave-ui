@@ -11,14 +11,10 @@ import {
   ToolSection,
 } from '../core/shared';
 import { FileEditInput } from '../core/result';
-import { RawPayloadBlock, ToolErrorAlert, readOutputError } from '../core/output';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import { prettyJSONIfPossible } from '../core/resource-files';
-import {
-  prettyValue,
-  readBoolean,
-  readString,
-  readStringArray,
-} from '../core/utils';
+import { readBoolean, readString, readStringArray } from '../core/utils';
 
 const { Text } = Typography;
 
@@ -112,73 +108,54 @@ export const GetSkillView: FC<{ context: ToolCallViewContext }> = ({ context }) 
   const input = context.inputRecord;
   const name = (readString(input, 'name') ?? '').trim();
   const rawRequested = readBoolean(input, 'raw') === true;
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Skill">
-        <Flex vertical gap={8}>
-          <ToolLoading text={name ? `Loading skill "${name}"…` : 'Loading skill…'} />
-          {rawRequested && <MetaTag value="raw" color="purple" />}
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Skill">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
   const out = context.outputRecord;
   const error = readOutputError(context);
   const instructions = readString(out, 'instructions') ?? '';
   const isRaw = readBoolean(out, 'raw') === true;
 
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Get skill failed" message={error} />}
+  const inputNode =
+    name || rawRequested ? (
+      <Flex align="center" gap={6} wrap>
+        {name && <MetaTag label="skill" value={name} />}
+        {rawRequested && <MetaTag value="raw" color="purple" />}
+      </Flex>
+    ) : undefined;
+
+  const output = out && !error ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
       <SkillOverview out={out} title="Skill" />
-      {out && !error && (
-        <ToolSection
-          title={isRaw ? 'Instructions (raw)' : 'Instructions'}
-          extra={
-            instructions.trim() !== '' ? (
-              <Text
-                type="secondary"
-                copyable={{ text: instructions, tooltips: ['Copy instructions', 'Copied'] }}
-                style={{ fontSize: 12 }}
-              />
-            ) : undefined
-          }
-        >
-          {instructions.trim() === '' ? (
-            <ToolPlaceholder text="No instructions" />
-          ) : isRaw ? (
-            <CodePanel text={instructions} maxHeight="50vh" />
-          ) : (
-            <MarkdownPanel text={instructions} maxHeight="50vh" />
-          )}
-        </ToolSection>
-      )}
-      {!out && !error && (
-        <ToolSection title="Output">
-          <CodePanel
-            text={outputText}
-            tone={context.isError ? 'danger' : 'default'}
-            maxHeight="40vh"
-          />
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
+      <ToolSection
+        title={isRaw ? 'Instructions (raw)' : 'Instructions'}
+        extra={
+          instructions.trim() !== '' ? (
+            <Text
+              type="secondary"
+              copyable={{ text: instructions, tooltips: ['Copy instructions', 'Copied'] }}
+              style={{ fontSize: 12 }}
+            />
+          ) : undefined
+        }
+      >
+        {instructions.trim() === '' ? (
+          <ToolPlaceholder text="No instructions" />
+        ) : isRaw ? (
+          <CodePanel text={instructions} maxHeight="50vh" />
+        ) : (
+          <MarkdownPanel text={instructions} maxHeight="50vh" />
+        )}
+      </ToolSection>
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={inputNode}
+      output={output}
+      outputLabel="Skill"
+      executing={<ToolLoading text={name ? `Loading skill "${name}"…` : 'Loading skill…'} />}
+      errorTitle="Get skill failed"
+    />
   );
 };
 
@@ -188,34 +165,6 @@ export const LoadSkillResourceView: FC<{ context: ToolCallViewContext }> = ({ co
   const inputName = (readString(input, 'name') ?? '').trim();
   const inputPath = (readString(input, 'path') ?? '').trim();
   const inputVersion = (readString(input, 'version') ?? '').trim();
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Skill resource">
-        <Flex vertical gap={8}>
-          <ToolLoading
-            text={
-              inputPath ? `Loading resource ${inputPath}…` : 'Loading skill resource…'
-            }
-          />
-          <Flex align="center" gap={6} wrap>
-            {inputName && <MetaTag label="skill" value={inputName} />}
-            {inputPath && <MetaTag label="path" value={inputPath} mono />}
-          </Flex>
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Skill resource">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
   const out = context.outputRecord;
   const error = readOutputError(context);
   const name = readString(out, 'name') || inputName;
@@ -225,56 +174,59 @@ export const LoadSkillResourceView: FC<{ context: ToolCallViewContext }> = ({ co
   const isMarkdown = lowerPath.endsWith('.md') || lowerPath.endsWith('.markdown');
   const isJSON = lowerPath.endsWith('.json');
 
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Load skill resource failed" message={error} />}
-      {out && (
-        <ToolSection
-          title="Skill resource"
-          extra={
-            content.trim() !== '' ? (
-              <Text
-                type="secondary"
-                copyable={{ text: content, tooltips: ['Copy content', 'Copied'] }}
-                style={{ fontSize: 12 }}
-              />
-            ) : undefined
-          }
-        >
-          <Flex vertical gap={8} style={{ minWidth: 0 }}>
-            <Flex align="center" gap={6} wrap>
-              {name && <MetaTag label="skill" value={name} />}
-              {path && <MetaTag label="path" value={path} mono />}
-              {inputVersion && <MetaTag label="version" value={inputVersion} />}
-            </Flex>
-            {content.trim() === '' ? (
-              <ToolPlaceholder text="No content" />
-            ) : isMarkdown ? (
-              <MarkdownPanel text={content} maxHeight="50vh" />
-            ) : (
-              <CodePanel
-                text={isJSON ? prettyJSONIfPossible(content) : content}
-                maxHeight="50vh"
-              />
-            )}
-          </Flex>
-        </ToolSection>
-      )}
-      {!out && !error && (
-        <ToolSection title="Output">
-          <CodePanel
-            text={outputText}
-            tone={context.isError ? 'danger' : 'default'}
-            maxHeight="40vh"
+  const inputNode =
+    inputName || inputPath || inputVersion ? (
+      <Flex align="center" gap={6} wrap>
+        {inputName && <MetaTag label="skill" value={inputName} />}
+        {inputPath && <MetaTag label="path" value={inputPath} mono />}
+        {inputVersion && <MetaTag label="version" value={inputVersion} />}
+      </Flex>
+    ) : undefined;
+
+  const output = out ? (
+    <ToolSection
+      title="Skill resource"
+      extra={
+        content.trim() !== '' ? (
+          <Text
+            type="secondary"
+            copyable={{ text: content, tooltips: ['Copy content', 'Copied'] }}
+            style={{ fontSize: 12 }}
           />
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+        ) : undefined
+      }
+    >
+      <Flex vertical gap={8} style={{ minWidth: 0 }}>
+        <Flex align="center" gap={6} wrap>
+          {name && <MetaTag label="skill" value={name} />}
+          {path && <MetaTag label="path" value={path} mono />}
+          {inputVersion && <MetaTag label="version" value={inputVersion} />}
+        </Flex>
+        {content.trim() === '' ? (
+          <ToolPlaceholder text="No content" />
+        ) : isMarkdown ? (
+          <MarkdownPanel text={content} maxHeight="50vh" />
+        ) : (
+          <CodePanel
+            text={isJSON ? prettyJSONIfPossible(content) : content}
+            maxHeight="50vh"
+          />
+        )}
+      </Flex>
+    </ToolSection>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={inputNode}
+      output={output}
+      outputLabel="Skill resource"
+      executing={
+        <ToolLoading text={inputPath ? `Loading resource ${inputPath}…` : 'Loading skill resource…'} />
+      }
+      errorTitle="Load skill resource failed"
+    />
   );
 };
 
@@ -289,7 +241,7 @@ const SkillCreateInput: FC<{ input: Record<string, unknown> | null }> = ({ input
   return (
     <Flex vertical gap={12} style={{ minWidth: 0 }}>
       {(name || description) && (
-        <ToolSection title="Input · Metadata">
+        <ToolSection title="Metadata">
           <Flex vertical gap={6} style={{ minWidth: 0 }}>
             {name && (
               <Text strong style={{ fontSize: 13 }}>
@@ -305,7 +257,7 @@ const SkillCreateInput: FC<{ input: Record<string, unknown> | null }> = ({ input
         </ToolSection>
       )}
       {instructions.trim() !== '' && (
-        <ToolSection title="Input · Instructions">
+        <ToolSection title="Instructions">
           <MarkdownPanel text={instructions} maxHeight="40vh" />
         </ToolSection>
       )}
@@ -316,46 +268,21 @@ const SkillCreateInput: FC<{ input: Record<string, unknown> | null }> = ({ input
 /** `create_skill`：创建新技能（SKILL.md）。 */
 export const CreateSkillView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const name = (readString(context.inputRecord, 'name') ?? '').trim();
-
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Skill">
-          <ToolLoading text={name ? `Creating skill "${name}"…` : 'Creating skill…'} />
-        </ToolSection>
-        <SkillCreateInput input={context.inputRecord} />
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
+  const output = out && !error ? <SkillWriteOverview out={out} title="Created skill" /> : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Create skill failed" message={error} />}
-      {out && !error && <SkillWriteOverview out={out} title="Created skill" />}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : 'Skill'}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      <SkillCreateInput input={context.inputRecord} />
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? <SkillCreateInput input={context.inputRecord} /> : undefined}
+      output={output}
+      outputLabel="Skill"
+      executing={
+        <ToolLoading text={name ? `Creating skill "${name}"…` : 'Creating skill…'} />
+      }
+      errorTitle="Create skill failed"
+    />
   );
 };
 
@@ -375,7 +302,7 @@ const SkillEditInput: FC<{ input: Record<string, unknown> | null }> = ({ input }
   return (
     <Flex vertical gap={12} style={{ minWidth: 0 }}>
       {hasMeta && (
-        <ToolSection title="Input · Target">
+        <ToolSection title="Target">
           <Flex vertical gap={6} style={{ minWidth: 0 }}>
             {name && <MetaTag label="skill" value={name} />}
             {description && (
@@ -390,7 +317,7 @@ const SkillEditInput: FC<{ input: Record<string, unknown> | null }> = ({ input }
         <FileEditInput file="SKILL.md" oldString={oldString} newString={newString} />
       )}
       {hasInstructions && (
-        <ToolSection title="Input · Instructions">
+        <ToolSection title="Instructions">
           <MarkdownPanel text={instructions} maxHeight="40vh" />
         </ToolSection>
       )}
@@ -401,45 +328,20 @@ const SkillEditInput: FC<{ input: Record<string, unknown> | null }> = ({ input }
 /** `edit_skill`：按 old_string → new_string 局部修改，或按 description / instructions 覆盖。 */
 export const EditSkillView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const name = (readString(context.inputRecord, 'name') ?? '').trim();
-
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Skill">
-          <ToolLoading text={name ? `Editing skill "${name}"…` : 'Editing skill…'} />
-        </ToolSection>
-        <SkillEditInput input={context.inputRecord} />
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
+  const output = out && !error ? <SkillWriteOverview out={out} title="Updated skill" /> : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Edit skill failed" message={error} />}
-      {out && !error && <SkillWriteOverview out={out} title="Updated skill" />}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : 'Skill'}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      <SkillEditInput input={context.inputRecord} />
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? <SkillEditInput input={context.inputRecord} /> : undefined}
+      output={output}
+      outputLabel="Skill"
+      executing={
+        <ToolLoading text={name ? `Editing skill "${name}"…` : 'Editing skill…'} />
+      }
+      errorTitle="Edit skill failed"
+    />
   );
 };

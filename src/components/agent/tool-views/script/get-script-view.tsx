@@ -1,19 +1,15 @@
 import type { FC } from 'react';
-import { Alert, Flex, Typography } from 'antd';
+import { Flex, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { MetaTag, ToolLoading } from '../core/shared';
 import {
   RESOURCE_FILE_LABELS,
   ResourceFileList,
   collectResourceFileEntries,
 } from '../core/resource-files';
 import type { ResourceFileEntry } from '../core/resource-files';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import { readString } from '../core/utils';
 import { ScriptOverview } from './shared';
 
@@ -77,78 +73,60 @@ function parseScriptDetail(context: ToolCallViewContext): ScriptDetailView {
   };
 }
 
-const ExecutingView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const requestedID = normalizeScriptID(readString(context.inputRecord, 'script_id') ?? '');
+/** get_script 入参：目标脚本 ID 与请求的文件列表。 */
+const GetScriptInput: FC<{ context: ToolCallViewContext }> = ({ context }) => {
+  const scriptID = normalizeScriptID(readString(context.inputRecord, 'script_id') ?? '');
   const requestedFiles = readRequestedFiles(context.inputRecord);
+  if (!scriptID && requestedFiles.length === 0) return null;
 
   return (
-    <ToolSection title="Script">
-      <Flex vertical gap={8}>
-        <ToolLoading text={requestedID ? `Loading script #${requestedID}…` : 'Loading script…'} />
-        {requestedFiles.length > 0 && (
-          <Flex align="center" gap={6} wrap>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              Requested files
-            </Text>
-            {requestedFiles.map((file) => (
-              <MetaTag key={file} value={RESOURCE_FILE_LABELS[file] ?? file} />
-            ))}
-          </Flex>
-        )}
-      </Flex>
-    </ToolSection>
+    <Flex vertical gap={8} style={{ minWidth: 0 }}>
+      {scriptID && <MetaTag label="script" value={`#${scriptID}`} mono title="Script ID" />}
+      {requestedFiles.length > 0 && (
+        <Flex align="center" gap={6} wrap>
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            Requested files
+          </Text>
+          {requestedFiles.map((file) => (
+            <MetaTag key={file} value={RESOURCE_FILE_LABELS[file] ?? file} />
+          ))}
+        </Flex>
+      )}
+    </Flex>
   );
 };
 
 /**
  * `get_script` 的工具视图。
  *
- * 输出是 GetScriptOutput（内嵌 ScriptDetail + files map），因此按「脚本概要 + 文件正文」
- * 两段展示：概要汇总名称 / ID / 类型 / 容器模板 / 远程源与三个文件路径，文件区按
- * script_file → io_schema → readme 顺序展示正文（README 渲染 Markdown，io_schema 美化 JSON）。
- * 工具业务错误（例如脚本不存在）会以 `error` 字段出现在成功输出里，需与 is_error 一样处理。
+ * 统一走 `ToolViewShell`：Input 展示请求的脚本 ID / 文件，Output 展示脚本概要 +
+ * 文件正文（script_file → io_schema → readme，README 渲染 Markdown，JSON 自动美化），
+ * 底部保留 Raw payload。
  */
 const GetScriptView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  if (context.executing) return <ExecutingView context={context} />;
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Script">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
-  const detail = parseScriptDetail(context);
+  const requestedID = normalizeScriptID(readString(context.inputRecord, 'script_id') ?? '');
   const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() ||
-    (context.isError && !out ? outputText : '');
+  const error = readOutputError(context);
+  const detail = parseScriptDetail(context);
+
+  const output = out ? (
+    <Flex vertical gap={16} style={{ minWidth: 0 }}>
+      <ScriptOverview summary={detail} title="Script" />
+      {(!error || detail.files.length > 0) && <ResourceFileList files={detail.files} />}
+    </Flex>
+  ) : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16}>
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="Get script failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
-        />
-      )}
-      <ScriptOverview summary={detail} title="Script" />
-      {out ? (
-        (!errorText || detail.files.length > 0) && <ResourceFileList files={detail.files} />
-      ) : (
-        !errorText && (
-          <ToolSection title="Output">
-            <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
-          </ToolSection>
-        )
-      )}
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? <GetScriptInput context={context} /> : undefined}
+      output={output}
+      outputLabel="Script"
+      executing={
+        <ToolLoading text={requestedID ? `Loading script #${requestedID}…` : 'Loading script…'} />
+      }
+      errorTitle="Get script failed"
+    />
   );
 };
 

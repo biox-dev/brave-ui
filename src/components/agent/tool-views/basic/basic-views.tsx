@@ -6,14 +6,13 @@ import {
   MetaTag,
   ToolLoading,
   ToolPlaceholder,
-  ToolSection,
   CodePanel,
 } from '../core/shared';
 import { createDeclarativeToolView } from '../core/fields';
 import { ItemCard } from '../core/list';
-import { ToolErrorAlert, RawPayloadBlock, readOutputError } from '../core/output';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import {
-  prettyValue,
   readBoolean,
   readNumber,
   readRecordArray,
@@ -110,72 +109,57 @@ export const AgentView: FC<{ context: ToolCallViewContext }> = ({ context }) => 
   const prompt = (readString(input, 'prompt') ?? '').trim();
   const prompts = readRecordArray(input, 'prompts');
   const maxConcurrency = readNumber(input, 'max_concurrency');
+  const answer = error ? '' : context.output.trim();
 
-  const inputSection = (
-    <ToolSection
-      title="Sub-agent task"
-      extra={
+  return (
+    <ToolViewShell
+      context={context}
+      inputLabel="Sub-agent task"
+      inputHeaderExtra={
         maxConcurrency !== undefined ? (
           <MetaTag label="max concurrency" value={maxConcurrency} />
         ) : undefined
       }
-    >
-      <Flex vertical gap={8} style={{ minWidth: 0 }}>
-        {prompt && <CodePanel text={prompt} maxHeight="24vh" />}
-        {prompts.map((item, index) => {
-          const name = readString(item, 'name');
-          return (
-            <ItemCard key={index}>
-              <Flex vertical gap={4} style={{ minWidth: 0 }}>
-                <Flex align="center" gap={6} wrap>
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    task {index + 1}
-                  </Text>
-                  {name && (
-                    <Tag style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
-                      {name}
-                    </Tag>
-                  )}
-                </Flex>
-                <CodePanel text={readString(item, 'prompt') ?? ''} maxHeight="20vh" />
-              </Flex>
-            </ItemCard>
-          );
-        })}
-        {!prompt && prompts.length === 0 && <ToolPlaceholder text="No prompt" />}
-      </Flex>
-    </ToolSection>
-  );
-
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Sub-agent">
-          <ToolLoading text="Sub-agent is running…" />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
-  const answer = error ? '' : context.output.trim();
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Sub-agent failed" message={error} />}
-      {inputSection}
-      <ToolSection title="Sub-agent answer">
-        {answer ? (
+      input={
+        !prompt && prompts.length === 0 ? (
+          <ToolPlaceholder text="No prompt" />
+        ) : (
+          <Flex vertical gap={8} style={{ minWidth: 0 }}>
+            {prompt && <CodePanel text={prompt} maxHeight="24vh" />}
+            {prompts.map((item, index) => {
+              const name = readString(item, 'name');
+              return (
+                <ItemCard key={index}>
+                  <Flex vertical gap={4} style={{ minWidth: 0 }}>
+                    <Flex align="center" gap={6} wrap>
+                      <Text type="secondary" style={{ fontSize: 11 }}>
+                        task {index + 1}
+                      </Text>
+                      {name && (
+                        <Tag style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
+                          {name}
+                        </Tag>
+                      )}
+                    </Flex>
+                    <CodePanel text={readString(item, 'prompt') ?? ''} maxHeight="20vh" />
+                  </Flex>
+                </ItemCard>
+              );
+            })}
+          </Flex>
+        )
+      }
+      outputLabel="Sub-agent answer"
+      output={
+        answer ? (
           <CodePanel text={answer} maxHeight="50vh" />
         ) : (
-          <ToolPlaceholder text={error ? 'No answer' : 'No output'} />
-        )}
-      </ToolSection>
-      <RawPayloadBlock
-        inputText={prettyValue(input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+          <ToolPlaceholder text="No answer" />
+        )
+      }
+      executing={<ToolLoading text="Sub-agent is running…" />}
+      errorTitle="Sub-agent failed"
+    />
   );
 };
 
@@ -188,11 +172,11 @@ export const AskUserView: FC<{ context: ToolCallViewContext }> = ({ context }) =
   const questions = readRecordArray(input, 'questions');
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      <ToolSection
-        title="Question"
-        extra={requestID ? <MetaTag label="request" value={requestID} mono /> : undefined}
-      >
+    <ToolViewShell
+      context={context}
+      inputLabel="Question"
+      inputHeaderExtra={requestID ? <MetaTag label="request" value={requestID} mono /> : undefined}
+      input={
         <Flex vertical gap={10} style={{ minWidth: 0 }}>
           {title && (
             <Text strong style={{ fontSize: 14 }}>
@@ -276,27 +260,17 @@ export const AskUserView: FC<{ context: ToolCallViewContext }> = ({ context }) =
             })
           )}
         </Flex>
-      </ToolSection>
-
-      {context.executing ? (
-        <ToolSection title="Answer">
-          <ToolLoading text="Waiting for user response…" />
-        </ToolSection>
-      ) : (
-        <ToolSection title="Answer">
-          {context.output.trim() ? (
-            <CodePanel text={context.output.trim()} maxHeight="40vh" />
-          ) : (
-            <ToolPlaceholder text="No answer" />
-          )}
-        </ToolSection>
-      )}
-
-      <RawPayloadBlock
-        inputText={prettyValue(input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+      }
+      outputLabel="Answer"
+      output={
+        context.output.trim() ? (
+          <CodePanel text={context.output.trim()} maxHeight="40vh" />
+        ) : (
+          <ToolPlaceholder text="No answer" />
+        )
+      }
+      executing={<ToolLoading text="Waiting for user response…" />}
+      errorTitle="Ask user failed"
+    />
   );
 };

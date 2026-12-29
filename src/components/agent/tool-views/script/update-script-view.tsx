@@ -1,19 +1,11 @@
 import type { FC } from 'react';
-import { Alert, Flex, Typography } from 'antd';
+import { Flex, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { MetaTag, ToolLoading, ToolSection } from '../core/shared';
 import { ChangedFields, FileEditInput } from '../core/result';
-import {
-  readString,
-  readStringArray,
-  stripRefPrefix,
-} from '../core/utils';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
+import { readString, readStringArray, stripRefPrefix } from '../core/utils';
 import { ScriptOverview, parseScriptWriteSummary } from './shared';
 
 const { Text } = Typography;
@@ -44,7 +36,7 @@ const UpdateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
   return (
     <Flex vertical gap={12}>
       {hasMeta && (
-        <ToolSection title="Input · Target">
+        <ToolSection title="Target">
           <Flex vertical gap={6} style={{ minWidth: 0 }}>
             {scriptID && (
               <Flex align="center" gap={6} wrap>
@@ -86,81 +78,43 @@ const UpdateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
   );
 };
 
-const ExecutingView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const scriptID = stripRefPrefix(
-    readString(context.inputRecord, 'script_id'),
-    '@script:',
-  );
-  return (
-    <Flex vertical gap={16}>
-      <ToolSection title="Script">
-        <ToolLoading text={scriptID ? `Updating script #${scriptID}…` : 'Updating script…'} />
-      </ToolSection>
-      <UpdateScriptInputView input={context.inputRecord} />
-    </Flex>
-  );
-};
-
 /**
  * `update_script` 的工具视图。
  *
- * 上方展示入参（更新目标、元数据修改、文件覆盖 / 文本替换详情），
- * 下方展示写入结果（更新后的脚本概要 + Changed）或错误信息。
+ * 统一走 `ToolViewShell`：Input 展示更新目标 / 元数据修改 / 文件覆盖或文本替换详情，
+ * Output 展示写入结果（更新后的脚本概要 + Changed），底部保留 Raw payload。
  */
 const UpdateScriptView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  if (context.executing) return <ExecutingView context={context} />;
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() || (context.isError && !out ? outputText : '');
-
+  const error = readOutputError(context);
   const summary = parseScriptWriteSummary(out);
   const changed = readStringArray(out, 'changed');
+  const scriptID = stripRefPrefix(readString(context.inputRecord, 'script_id'), '@script:');
 
-  if (!outputText) {
-    return (
-      <Flex vertical gap={16}>
-        <UpdateScriptInputView input={context.inputRecord} />
-        <ToolSection title="Script">
-          <ToolPlaceholder text="No output" />
-        </ToolSection>
-      </Flex>
-    );
-  }
-
-  return (
-    <Flex vertical gap={16}>
-      <UpdateScriptInputView input={context.inputRecord} />
-
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="Update script failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
-        />
-      )}
-
-      {out && (
-        <>
-          <ScriptOverview summary={summary} title="Updated script" />
-          {changed.length > 0 && (
-            <ToolSection title="Changed">
-              <ChangedFields changed={changed} />
-            </ToolSection>
-          )}
-        </>
-      )}
-
-      {!out && !errorText && (
-        <ToolSection title="Output">
-          <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
+  const output = out ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
+      <ScriptOverview summary={summary} title="Updated script" />
+      {changed.length > 0 && (
+        <ToolSection title="Changed">
+          <ChangedFields changed={changed} />
         </ToolSection>
       )}
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={
+        context.inputRecord ? <UpdateScriptInputView input={context.inputRecord} /> : undefined
+      }
+      output={output}
+      outputLabel="Script"
+      executing={
+        <ToolLoading text={scriptID ? `Updating script #${scriptID}…` : 'Updating script…'} />
+      }
+      errorTitle="Update script failed"
+    />
   );
 };
 

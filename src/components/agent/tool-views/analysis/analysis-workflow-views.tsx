@@ -11,14 +11,14 @@ import {
   ToolSection,
 } from '../core/shared';
 import { ChangedSection, FileEditInput } from '../core/result';
-import { RawPayloadBlock, ToolErrorAlert, readOutputError } from '../core/output';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import {
   RequestedFilesTags,
   ResourceFileList,
   collectResourceFileEntries,
 } from '../core/resource-files';
 import {
-  prettyValue,
   readBoolean,
   readDisplayStrings,
   readNumber,
@@ -57,7 +57,7 @@ const AnalysisRunInput: FC<{ context: ToolCallViewContext }> = ({ context }) => 
   return (
     <Flex vertical gap={12} style={{ minWidth: 0 }}>
       {hasTarget && (
-        <ToolSection title="Input">
+        <ToolSection title="Target">
           <Flex vertical gap={8} style={{ minWidth: 0 }}>
             <Flex align="center" gap={6} wrap>
               {workflowID && (
@@ -91,45 +91,19 @@ const AnalysisRunInput: FC<{ context: ToolCallViewContext }> = ({ context }) => 
 export const CreateAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = ({
   context,
 }) => {
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Analysis run">
-          <ToolLoading text="Creating analysis run…" />
-        </ToolSection>
-        <AnalysisRunInput context={context} />
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
+  const output = out && !error ? <AnalysisBriefOverview out={out} title="Analysis run" /> : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      <AnalysisRunInput context={context} />
-      {error && <ToolErrorAlert title="Create analysis run failed" message={error} />}
-      {out && !error && <AnalysisBriefOverview out={out} title="Analysis run" />}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : 'Analysis run'}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? <AnalysisRunInput context={context} /> : undefined}
+      output={output}
+      outputLabel="Analysis run"
+      executing={<ToolLoading text="Creating analysis run…" />}
+      errorTitle="Create analysis run failed"
+    />
   );
 };
 
@@ -140,58 +114,48 @@ export const CreateAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = 
 export const GetAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const requestedFiles = readStringArray(context.inputRecord, 'files');
   const analysisID = stripRefPrefix(readString(context.inputRecord, 'analysis_id'), '@analysis:');
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Analysis run">
-        <Flex vertical gap={8}>
-          <ToolLoading
-            text={analysisID ? `Loading analysis run #${analysisID}…` : 'Loading analysis run…'}
-          />
-          <RequestedFilesTags files={requestedFiles} />
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Analysis run">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
   const out = context.outputRecord;
   const error = readOutputError(context);
   const files = collectResourceFileEntries(out?.files, ANALYSIS_FILE_ORDER);
 
-  return (
+  const input =
+    analysisID || requestedFiles.length > 0 ? (
+      <Flex vertical gap={8} style={{ minWidth: 0 }}>
+        {analysisID && (
+          <MetaTag label="analysis" value={`#${analysisID}`} mono title="Analysis run ID" />
+        )}
+        <RequestedFilesTags files={requestedFiles} />
+      </Flex>
+    ) : undefined;
+
+  const output = out ? (
     <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Get analysis run failed" message={error} />}
       <AnalysisBriefOverview out={out} title="Analysis run" />
-      {out && files.length > 0 && <ResourceFileList files={files} title="Files" />}
-      {out && files.length === 0 && requestedFiles.length > 0 && (
-        <ToolSection title="Files">
-          <ToolPlaceholder text="No file content in output" />
-        </ToolSection>
+      {files.length > 0 ? (
+        <ResourceFileList files={files} title="Files" />
+      ) : (
+        requestedFiles.length > 0 && (
+          <ToolSection title="Files">
+            <ToolPlaceholder text="No file content in output" />
+          </ToolSection>
+        )
       )}
-      {!out && !error && (
-        <ToolSection title="Output">
-          <CodePanel
-            text={outputText}
-            tone={context.isError ? 'danger' : 'default'}
-            maxHeight="40vh"
-          />
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={input}
+      output={output}
+      outputLabel="Analysis run"
+      executing={
+        <ToolLoading
+          text={analysisID ? `Loading analysis run #${analysisID}…` : 'Loading analysis run…'}
+        />
+      }
+      errorTitle="Get analysis run failed"
+    />
   );
 };
 
@@ -200,50 +164,30 @@ export const UpdateAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = 
   context,
 }) => {
   const analysisID = stripRefPrefix(readString(context.inputRecord, 'analysis_id'), '@analysis:');
-
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Analysis run">
-          <ToolLoading
-            text={analysisID ? `Updating analysis run #${analysisID}…` : 'Updating analysis run…'}
-          />
-        </ToolSection>
-        <AnalysisRunInput context={context} />
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
   const changed = readDisplayStrings(out, 'changed');
 
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      <AnalysisRunInput context={context} />
-      {error && <ToolErrorAlert title="Update analysis run failed" message={error} />}
-      {out && !error && <AnalysisBriefOverview out={out} title="Updated analysis run" />}
+  const output = out && !error ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
+      <AnalysisBriefOverview out={out} title="Updated analysis run" />
       {changed.length > 0 && <ChangedSection changed={changed} />}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : 'Analysis run'}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? <AnalysisRunInput context={context} /> : undefined}
+      output={output}
+      outputLabel="Analysis run"
+      executing={
+        <ToolLoading
+          text={analysisID ? `Updating analysis run #${analysisID}…` : 'Updating analysis run…'}
+        />
+      }
+      errorTitle="Update analysis run failed"
+    />
   );
 };
 
@@ -254,66 +198,36 @@ export const RunAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = ({ 
   const cacheType = readNumber(input, 'cache_type');
   const timeout = readNumber(input, 'timeout_seconds');
   const asyncMode = readBoolean(input, 'async') === true;
-
-  const inputSection = (
-    <ToolSection
-      title="Input"
-      extra={asyncMode ? <SmallTag color="purple">async</SmallTag> : undefined}
-    >
-      <Flex align="center" gap={6} wrap>
-        {analysisID && (
-          <MetaTag label="analysis" value={`#${analysisID}`} mono title="Analysis run ID" />
-        )}
-        {cacheType !== undefined && <MetaTag label="cache" value={cacheTypeLabel(cacheType)} />}
-        {timeout !== undefined && timeout > 0 && (
-          <MetaTag label="timeout" value={`${timeout}s`} />
-        )}
-      </Flex>
-    </ToolSection>
-  );
-
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Run">
-          <ToolLoading
-            text={analysisID ? `Running analysis run #${analysisID}…` : 'Running analysis run…'}
-          />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
 
+  const inputTags = (
+    <Flex align="center" gap={6} wrap>
+      {analysisID && (
+        <MetaTag label="analysis" value={`#${analysisID}`} mono title="Analysis run ID" />
+      )}
+      {cacheType !== undefined && <MetaTag label="cache" value={cacheTypeLabel(cacheType)} />}
+      {timeout !== undefined && timeout > 0 && (
+        <MetaTag label="timeout" value={`${timeout}s`} />
+      )}
+    </Flex>
+  );
+
   if (!out) {
     return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        {inputSection}
-        {error ? (
-          <ToolErrorAlert title="Run analysis run failed" message={error} />
-        ) : (
-          <ToolSection title={outputText ? 'Output' : 'Run'}>
-            {outputText ? (
-              <CodePanel
-                text={outputText}
-                tone={context.isError ? 'danger' : 'default'}
-                maxHeight="40vh"
-              />
-            ) : (
-              <ToolPlaceholder text="No output" />
-            )}
-          </ToolSection>
-        )}
-        <RawPayloadBlock
-          inputText={prettyValue(context.inputRecord ?? context.input)}
-          outputText={context.output}
-          isError={context.isError}
-        />
-      </Flex>
+      <ToolViewShell
+        context={context}
+        input={inputTags}
+        inputHeaderExtra={asyncMode ? <SmallTag color="purple">async</SmallTag> : undefined}
+        output={error ? null : undefined}
+        outputLabel="Run"
+        executing={
+          <ToolLoading
+            text={analysisID ? `Running analysis run #${analysisID}…` : 'Running analysis run…'}
+          />
+        }
+        errorTitle="Run analysis run failed"
+      />
     );
   }
 
@@ -332,64 +246,68 @@ export const RunAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = ({ 
   const paramsPath = readString(out, 'params_path');
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {inputSection}
-      {error && <ToolErrorAlert title="Run analysis run failed" message={error} />}
-      <ToolSection
-        title="Run"
-        extra={
-          <>
-            {status && <StatusTag status={status} />}
-            {success && <SmallTag color="success">success</SmallTag>}
-            {submitted && <SmallTag color="processing">submitted</SmallTag>}
-          </>
-        }
-      >
-        <Flex vertical gap={8} style={{ minWidth: 0 }}>
-          <Flex align="center" gap={6} wrap>
-            {outputAnalysisID && (
-              <MetaTag label="analysis" value={`#${outputAnalysisID}`} mono />
-            )}
-            {analysisKey && <MetaTag label="key" value={analysisKey} mono />}
-            {scheduler && <MetaTag label="scheduler" value={scheduler} />}
-            {taskType && <MetaTag label="task_type" value={taskType} color="blue" />}
-            {started && <MetaTag value="started" color="purple" />}
-            {nodeCount !== undefined && <MetaTag label="nodes" value={nodeCount} />}
-          </Flex>
-          {submitted && (
-            <Alert
-              type="info"
-              showIcon
-              message="Submitted asynchronously"
-              description={`Query progress with get_task / wait_task (task_type=${
-                taskType ?? 'analysis'
-              }, task_id=${outputAnalysisID ?? analysisID ?? '?'}).`}
-            />
-          )}
-          <NodeStatusCounts counts={out.node_status_counts} />
-          {(workspaceDir || paramsPath || logPath) && (
-            <Flex vertical gap={4} style={{ minWidth: 0 }}>
-              {workspaceDir && <PathRow label="Workspace" value={workspaceDir} labelWidth={76} />}
-              {paramsPath && <PathRow label="Params" value={paramsPath} labelWidth={76} />}
-              {logPath && <PathRow label="Log path" value={logPath} labelWidth={76} />}
+    <ToolViewShell
+      context={context}
+      input={inputTags}
+      inputHeaderExtra={asyncMode ? <SmallTag color="purple">async</SmallTag> : undefined}
+      outputLabel="Run"
+      output={
+        <Flex vertical gap={12} style={{ minWidth: 0 }}>
+          <ToolSection
+            title="Result"
+            extra={
+              <>
+                {status && <StatusTag status={status} />}
+                {success && <SmallTag color="success">success</SmallTag>}
+                {submitted && <SmallTag color="processing">submitted</SmallTag>}
+              </>
+            }
+          >
+            <Flex vertical gap={8} style={{ minWidth: 0 }}>
+              <Flex align="center" gap={6} wrap>
+                {outputAnalysisID && (
+                  <MetaTag label="analysis" value={`#${outputAnalysisID}`} mono />
+                )}
+                {analysisKey && <MetaTag label="key" value={analysisKey} mono />}
+                {scheduler && <MetaTag label="scheduler" value={scheduler} />}
+                {taskType && <MetaTag label="task_type" value={taskType} color="blue" />}
+                {started && <MetaTag value="started" color="purple" />}
+                {nodeCount !== undefined && <MetaTag label="nodes" value={nodeCount} />}
+              </Flex>
+              {submitted && (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Submitted asynchronously"
+                  description={`Query progress with get_task / wait_task (task_type=${
+                    taskType ?? 'analysis'
+                  }, task_id=${outputAnalysisID ?? analysisID ?? '?'}).`}
+                />
+              )}
+              <NodeStatusCounts counts={out.node_status_counts} />
+              {(workspaceDir || paramsPath || logPath) && (
+                <Flex vertical gap={4} style={{ minWidth: 0 }}>
+                  {workspaceDir && (
+                    <PathRow label="Workspace" value={workspaceDir} labelWidth={76} />
+                  )}
+                  {paramsPath && <PathRow label="Params" value={paramsPath} labelWidth={76} />}
+                  {logPath && <PathRow label="Log path" value={logPath} labelWidth={76} />}
+                </Flex>
+              )}
+              {log.trim() !== '' && (
+                <Flex vertical gap={4} style={{ minWidth: 0 }}>
+                  <Text type="secondary" style={{ fontSize: 11 }}>
+                    Log
+                  </Text>
+                  <CodePanel text={log} tone="terminal" maxHeight="50vh" />
+                </Flex>
+              )}
             </Flex>
-          )}
-          {log.trim() !== '' && (
-            <Flex vertical gap={4} style={{ minWidth: 0 }}>
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                Log
-              </Text>
-              <CodePanel text={log} tone="terminal" maxHeight="50vh" />
-            </Flex>
-          )}
+          </ToolSection>
+          <RequestParamBlock value={out.request_param} />
         </Flex>
-      </ToolSection>
-      <RequestParamBlock value={out.request_param} />
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+      }
+      errorTitle="Run analysis run failed"
+    />
   );
 };

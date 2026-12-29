@@ -9,10 +9,10 @@ import {
   PathRow,
   ToolLoading,
   ToolPlaceholder,
-  ToolSection,
 } from './shared';
 import { prettyJSONIfPossible } from './resource-files';
-import { RawPayloadBlock, ToolErrorAlert, rawPayloadOf, readOutputError } from './output';
+import { readOutputError } from './output';
+import { ToolViewShell } from './layout';
 import { prettyValue, readBoolean, readString, readStringArray } from './utils';
 
 const { Text } = Typography;
@@ -240,22 +240,6 @@ export function createDeclarativeToolView(spec: DeclarativeSpec): ToolCallViewCo
   const View: ToolCallViewComponent = ({ context }) => {
     const error = readOutputError(context);
 
-    if (context.executing) {
-      return (
-        <Flex vertical gap={16} style={{ minWidth: 0 }}>
-          <ToolSection title={spec.inputTitle ?? 'Input'}>
-            <Flex vertical gap={8} style={{ minWidth: 0 }}>
-              <ToolLoading text={spec.executingText ?? 'Executing…'} />
-              {context.inputRecord && hasInputFields && (
-                <FieldSet record={context.inputRecord} fields={inputFields} />
-              )}
-            </Flex>
-          </ToolSection>
-          {spec.renderInput?.(context)}
-        </Flex>
-      );
-    }
-
     const inputFromFields =
       !!context.inputRecord &&
       hasInputFields &&
@@ -265,76 +249,48 @@ export function createDeclarativeToolView(spec: DeclarativeSpec): ToolCallViewCo
       hasOutputFields &&
       hasDisplayableField(context.outputRecord, outputFields);
 
-    let inputNode: ReactNode = null;
+    // 输入区：自定义 > 字段集合 > 交给 shell 默认（原始 JSON / 占位）。
+    let inputNode: ReactNode;
     if (spec.renderInput) {
       inputNode = spec.renderInput(context);
     } else if (inputFromFields) {
-      inputNode = (
-        <ToolSection title={spec.inputTitle ?? 'Input'}>
-          <FieldSet record={context.inputRecord} fields={inputFields} />
-        </ToolSection>
-      );
+      inputNode = <FieldSet record={context.inputRecord} fields={inputFields} />;
     } else {
-      const text = prettyValue(context.inputRecord ?? context.input);
-      if (text.trim() !== '') {
-        inputNode = (
-          <ToolSection title={spec.inputTitle ?? 'Input'}>
-            <CodePanel text={text} maxHeight="40vh" />
-          </ToolSection>
-        );
-      }
+      inputNode = undefined;
     }
 
-    let outputNode: ReactNode = null;
+    // 输出区：自定义 > 字段集合 > 原始输出文本 / 占位；错误时只展示错误横幅。
+    let outputNode: ReactNode;
     if (spec.renderOutput) {
       outputNode = spec.renderOutput(context);
     } else if (outputFromFields) {
-      outputNode = (
-        <ToolSection title={spec.outputTitle ?? 'Output'}>
-          <FieldSet record={context.outputRecord} fields={outputFields} />
-        </ToolSection>
-      );
+      outputNode = <FieldSet record={context.outputRecord} fields={outputFields} />;
     } else if (context.output.trim() !== '' && !(error && context.outputRecord)) {
       outputNode = (
-        <ToolSection title={spec.outputTitle ?? 'Output'}>
-          <CodePanel
-            text={context.output.trim()}
-            tone={context.isError ? 'danger' : 'default'}
-            maxHeight="40vh"
-          />
-        </ToolSection>
+        <CodePanel
+          text={context.output.trim()}
+          tone={context.isError ? 'danger' : 'default'}
+          maxHeight="40vh"
+        />
       );
     } else if (!error) {
-      outputNode = (
-        <ToolSection title={spec.outputTitle ?? 'Output'}>
-          <ToolPlaceholder text="No output" />
-        </ToolSection>
-      );
+      outputNode = <ToolPlaceholder text="No output" />;
+    } else {
+      outputNode = null;
     }
 
-    const showRawInput = inputFromFields;
-    const showRawOutput = outputFromFields;
-    const { inputText, outputText } = rawPayloadOf(context);
-
     return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        {error && (
-          <ToolErrorAlert
-            title={spec.errorMessage ?? `${context.name} failed`}
-            message={error}
-          />
-        )}
-        {inputNode}
-        {outputNode}
-        {spec.outputExtra?.(context)}
-        {!spec.hideRaw && (showRawInput || showRawOutput) && (
-          <RawPayloadBlock
-            inputText={showRawInput ? inputText : undefined}
-            outputText={showRawOutput ? outputText : undefined}
-            isError={context.isError}
-          />
-        )}
-      </Flex>
+      <ToolViewShell
+        context={context}
+        input={inputNode}
+        output={outputNode}
+        inputLabel={spec.inputTitle}
+        outputLabel={spec.outputTitle}
+        outputExtra={spec.outputExtra?.(context)}
+        executing={<ToolLoading text={spec.executingText ?? 'Executing…'} />}
+        errorTitle={spec.errorMessage ?? `${context.name} failed`}
+        hideRaw={spec.hideRaw}
+      />
     );
   };
 

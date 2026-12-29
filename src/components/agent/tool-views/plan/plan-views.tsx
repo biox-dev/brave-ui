@@ -1,18 +1,12 @@
 import type { FC, ReactNode } from 'react';
 import { Flex, Tag, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { MetaTag, ToolLoading, ToolPlaceholder, ToolSection } from '../core/shared';
 import { createDeclarativeToolView } from '../core/fields';
 import { CountText, ItemCard } from '../core/list';
-import { RawPayloadBlock, ToolErrorAlert, readOutputError } from '../core/output';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import {
-  prettyValue,
   readID,
   readNumber,
   readRecordArray,
@@ -230,7 +224,7 @@ export const PlanOverview: FC<{
 const PlanInputSummary: FC<{
   input: Record<string, unknown> | null;
   sectionTitle?: string;
-}> = ({ input, sectionTitle = 'Input' }) => {
+}> = ({ input, sectionTitle = 'Plan' }) => {
   if (!input) return null;
   const planID = stripRefPrefix(readString(input, 'plan_id'), PLAN_PREFIX);
   const planTitle = (readString(input, 'title') ?? '').trim();
@@ -263,7 +257,7 @@ const PlanItemsInput: FC<{ items: Record<string, unknown>[] }> = ({ items }) => 
   if (items.length === 0) return null;
   return (
     <ToolSection
-      title="Input · Items"
+      title="Items"
       extra={<CountText count={items.length} unit="item" />}
     >
       <Flex vertical gap={6} style={{ minWidth: 0 }}>
@@ -305,7 +299,7 @@ const PlanProgressInput: FC<{ input: Record<string, unknown> | null }> = ({ inpu
   if (!planID && items.length === 0) return null;
 
   return (
-    <ToolSection title="Input" extra={<CountText count={items.length} unit="item" />}>
+    <ToolSection title="Progress" extra={<CountText count={items.length} unit="item" />}>
       <Flex vertical gap={8} style={{ minWidth: 0 }}>
         {planID && <MetaTag label="plan" value={`#${planID}`} mono title="Plan ID" />}
         {items.map((item, index) => {
@@ -329,46 +323,33 @@ const PlanProgressInput: FC<{ input: Record<string, unknown> | null }> = ({ inpu
   );
 };
 
-/** 计划结果的公共骨架：错误横幅 + 计划概要 + 节点树（或纯文本兜底）。 */
+/** 计划结果的公共骨架：统一走 ToolViewShell（Input 入参 / Output 计划概要 + 节点树 / Raw）。 */
 const PlanResultView: FC<{
   context: ToolCallViewContext;
   errorTitle: string;
   resultTitle: string;
-  inputSection?: ReactNode;
-}> = ({ context, errorTitle, resultTitle, inputSection }) => {
-  const outputText = context.output.trim();
+  input?: ReactNode;
+  executing: ReactNode;
+}> = ({ context, errorTitle, resultTitle, input, executing }) => {
   const out = context.outputRecord;
   const error = readOutputError(context);
 
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title={errorTitle} message={error} />}
-      {out && !error && (
-        <>
-          <PlanOverview out={out} title={resultTitle} />
-          <PlanTree items={readRecordArray(out, 'items')} />
-        </>
-      )}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : resultTitle}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      {inputSection}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
+  const output = out && !error ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
+      <PlanOverview out={out} title={resultTitle} />
+      <PlanTree items={readRecordArray(out, 'items')} />
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={input}
+      output={output}
+      outputLabel={resultTitle}
+      executing={executing}
+      errorTitle={errorTitle}
+    />
   );
 };
 
@@ -381,23 +362,13 @@ export const CreatePlanView: FC<{ context: ToolCallViewContext }> = ({ context }
     </Flex>
   );
 
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Plan">
-          <ToolLoading text="Creating plan…" />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
   return (
     <PlanResultView
       context={context}
       errorTitle="Create plan failed"
       resultTitle="Plan"
-      inputSection={inputSection}
+      input={context.inputRecord ? inputSection : undefined}
+      executing={<ToolLoading text="Creating plan…" />}
     />
   );
 };
@@ -411,23 +382,13 @@ export const UpdatePlanView: FC<{ context: ToolCallViewContext }> = ({ context }
     </Flex>
   );
 
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Plan">
-          <ToolLoading text="Updating plan…" />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
   return (
     <PlanResultView
       context={context}
       errorTitle="Update plan failed"
       resultTitle="Updated plan"
-      inputSection={inputSection}
+      input={context.inputRecord ? inputSection : undefined}
+      executing={<ToolLoading text="Updating plan…" />}
     />
   );
 };
@@ -436,19 +397,16 @@ export const UpdatePlanView: FC<{ context: ToolCallViewContext }> = ({ context }
 export const GetPlanView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const planID = stripRefPrefix(readString(context.inputRecord, 'plan_id'), PLAN_PREFIX);
 
-  if (context.executing) {
-    return (
-      <ToolSection title="Plan">
-        <Flex vertical gap={8}>
-          <ToolLoading text={planID ? `Loading plan #${planID}…` : 'Loading plan…'} />
-          {planID && <MetaTag label="plan" value={`#${planID}`} mono title="Plan ID" />}
-        </Flex>
-      </ToolSection>
-    );
-  }
-
   return (
-    <PlanResultView context={context} errorTitle="Get plan failed" resultTitle="Plan" />
+    <PlanResultView
+      context={context}
+      errorTitle="Get plan failed"
+      resultTitle="Plan"
+      input={
+        planID ? <MetaTag label="plan" value={`#${planID}`} mono title="Plan ID" /> : undefined
+      }
+      executing={<ToolLoading text={planID ? `Loading plan #${planID}…` : 'Loading plan…'} />}
+    />
   );
 };
 
@@ -464,23 +422,13 @@ export const DeletePlanView = createDeclarativeToolView({
 export const ReportPlanProgressView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const inputSection = <PlanProgressInput input={context.inputRecord} />;
 
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Plan">
-          <ToolLoading text="Reporting plan progress…" />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
   return (
     <PlanResultView
       context={context}
       errorTitle="Report plan progress failed"
       resultTitle="Plan"
-      inputSection={inputSection}
+      input={context.inputRecord ? inputSection : undefined}
+      executing={<ToolLoading text="Reporting plan progress…" />}
     />
   );
 };

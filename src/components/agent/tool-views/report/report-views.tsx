@@ -2,7 +2,6 @@ import type { FC, ReactNode } from 'react';
 import { Flex, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
 import {
-  CodePanel,
   MarkdownPanel,
   MetaTag,
   PathRow,
@@ -12,8 +11,9 @@ import {
 } from '../core/shared';
 import { createDeclarativeToolView } from '../core/fields';
 import { FileEditInput } from '../core/result';
-import { RawPayloadBlock, ToolErrorAlert, readOutputError } from '../core/output';
-import { prettyValue, readID, readString, stripRefPrefix } from '../core/utils';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
+import { readID, readString, stripRefPrefix } from '../core/utils';
 
 const { Text } = Typography;
 const REPORT_PREFIX = '@report:';
@@ -80,55 +80,30 @@ const ReportContent: FC<{ content: string; title?: string }> = ({
 /** `get_report`：按 report_id 查看项目报告标题、正文文件路径与正文（Markdown）。 */
 export const GetReportView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const reportID = stripRefPrefix(readString(context.inputRecord, 'report_id'), REPORT_PREFIX);
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Report">
-        <Flex vertical gap={8}>
-          <ToolLoading
-            text={reportID ? `Loading report #${reportID}…` : 'Loading report…'}
-          />
-          {reportID && (
-            <MetaTag label="report" value={`#${reportID}`} mono title="Report ID" />
-          )}
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Report">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
   const out = context.outputRecord;
   const error = readOutputError(context);
   const content = readString(out, 'content') ?? '';
 
-  return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {error && <ToolErrorAlert title="Get report failed" message={error} />}
+  const output = out && !error ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
       <ReportOverview out={out} title="Report" />
-      {out && !error && <ReportContent content={content} />}
-      {!out && !error && (
-        <ToolSection title="Output">
-          <CodePanel
-            text={outputText}
-            tone={context.isError ? 'danger' : 'default'}
-            maxHeight="40vh"
-          />
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
+      <ReportContent content={content} />
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={
+        reportID ? <MetaTag label="report" value={`#${reportID}`} mono title="Report ID" /> : undefined
+      }
+      output={output}
+      outputLabel="Report"
+      executing={
+        <ToolLoading text={reportID ? `Loading report #${reportID}…` : 'Loading report…'} />
+      }
+      errorTitle="Get report failed"
+    />
   );
 };
 
@@ -162,7 +137,7 @@ export const UpdateReportView: FC<{ context: ToolCallViewContext }> = ({ context
   const inputSection = hasInput ? (
     <Flex vertical gap={12} style={{ minWidth: 0 }}>
       {(reportID || title) && (
-        <ToolSection title="Input · Target">
+        <ToolSection title="Target">
           <Flex align="center" gap={6} wrap>
             {reportID && (
               <MetaTag label="report" value={`#${reportID}`} mono title="Report ID" />
@@ -172,7 +147,7 @@ export const UpdateReportView: FC<{ context: ToolCallViewContext }> = ({ context
         </ToolSection>
       )}
       {content.trim() !== '' && (
-        <ToolSection title="Input · Content">
+        <ToolSection title="Content">
           <MarkdownPanel text={content} maxHeight="40vh" />
         </ToolSection>
       )}
@@ -180,48 +155,22 @@ export const UpdateReportView: FC<{ context: ToolCallViewContext }> = ({ context
         <FileEditInput file="output.md" oldString={oldString} newString={newString} />
       )}
     </Flex>
-  ) : null;
+  ) : undefined;
 
-  if (context.executing) {
-    return (
-      <Flex vertical gap={16} style={{ minWidth: 0 }}>
-        <ToolSection title="Report">
-          <ToolLoading
-            text={reportID ? `Updating report #${reportID}…` : 'Updating report…'}
-          />
-        </ToolSection>
-        {inputSection}
-      </Flex>
-    );
-  }
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
   const error = readOutputError(context);
+  const output = out && !error ? <ReportOverview out={out} title="Updated report" /> : error ? null : undefined;
 
   return (
-    <Flex vertical gap={16} style={{ minWidth: 0 }}>
-      {inputSection}
-      {error && <ToolErrorAlert title="Update report failed" message={error} />}
-      {out && !error && <ReportOverview out={out} title="Updated report" />}
-      {!out && !error && (
-        <ToolSection title={outputText ? 'Output' : 'Report'}>
-          {outputText ? (
-            <CodePanel
-              text={outputText}
-              tone={context.isError ? 'danger' : 'default'}
-              maxHeight="40vh"
-            />
-          ) : (
-            <ToolPlaceholder text="No output" />
-          )}
-        </ToolSection>
-      )}
-      <RawPayloadBlock
-        inputText={prettyValue(context.inputRecord ?? context.input)}
-        outputText={context.output}
-        isError={context.isError}
-      />
-    </Flex>
+    <ToolViewShell
+      context={context}
+      input={context.inputRecord ? inputSection : undefined}
+      output={output}
+      outputLabel="Report"
+      executing={
+        <ToolLoading text={reportID ? `Updating report #${reportID}…` : 'Updating report…'} />
+      }
+      errorTitle="Update report failed"
+    />
   );
 };

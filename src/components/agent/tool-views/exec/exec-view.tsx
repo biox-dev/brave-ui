@@ -1,15 +1,15 @@
 import type { FC } from 'react';
 import { Flex, Tag, Typography } from 'antd';
-import { LoadingOutlined } from '@ant-design/icons';
 import type { ToolCallViewContext } from '../core/types';
 import {
   CodePanel,
   MetaTag,
   Metric,
   MONOSPACE,
+  ToolLoading,
   ToolPlaceholder,
-  ToolSection,
 } from '../core/shared';
+import { ToolViewShell } from '../core/layout';
 import {
   formatDurationSeconds,
   readBoolean,
@@ -135,87 +135,77 @@ const ExecView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const out = context.outputRecord;
 
   const command = (readString(input, 'command') ?? '').trim();
-  // 成功结果的 content 是 ExecOutput 的 JSON；失败时是纯文本错误。
-  const stdout = (out ? (readString(out, 'output') ?? '') : context.output).replace(/\s+$/, '');
-  const errorText = out
-    ? readString(out, 'error') ?? ''
+  // 成功结果的 content 是 ExecOutput 的 JSON；失败时是纯文本错误（由 shell 的错误横幅展示）。
+  const stdout = (out
+    ? readString(out, 'output') ?? ''
     : context.isError
-      ? context.output.trim()
-      : '';
+      ? ''
+      : context.output
+  ).replace(/\s+$/, '');
 
   return (
-    <Flex vertical gap={16}>
-      <ToolSection
-        title="Command"
-        extra={
-          command ? (
-            <Text
-              type="secondary"
-              copyable={{ text: command, tooltips: ['Copy command', 'Copied'] }}
-              style={{ fontSize: 12 }}
-            />
-          ) : undefined
-        }
-      >
-        {command ? (
-          <pre
-            style={{
-              margin: 0,
-              maxHeight: '30vh',
-              overflow: 'auto',
-              padding: '10px 12px',
-              borderRadius: 6,
-              background: '#1e1e1e',
-              border: '1px solid #1e1e1e',
-              color: '#d4d4d4',
-              fontSize: 12,
-              lineHeight: 1.6,
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              fontFamily: MONOSPACE,
-            }}
-          >
-            <span style={{ color: '#6cc644', userSelect: 'none' }}>$ </span>
-            {command}
-          </pre>
-        ) : (
-          <ToolPlaceholder text="No command" />
-        )}
-        <InputMeta context={context} />
-      </ToolSection>
-
-      <ToolSection
-        title="Output"
-        extra={
-          <Tag color={status.color} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
-            {status.text}
-          </Tag>
-        }
-      >
-        {context.executing ? (
-          <Flex align="center" gap={6} style={{ padding: '4px 0' }}>
-            <LoadingOutlined style={{ color: '#1677ff' }} />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Command is running in the terminal…
-            </Text>
-          </Flex>
-        ) : (
-          <>
-            <OutputMetrics context={context} />
-            {errorText && (
-              <Text type="danger" style={{ fontSize: 12 }}>
-                {errorText}
-              </Text>
-            )}
-            {stdout ? (
-              <CodePanel text={stdout} tone="terminal" />
-            ) : (
-              <ToolPlaceholder text={errorText ? 'No standard output' : 'No output'} />
-            )}
-          </>
-        )}
-      </ToolSection>
-    </Flex>
+    <ToolViewShell
+      context={context}
+      inputLabel="Command"
+      inputHeaderExtra={
+        command ? (
+          <Text
+            type="secondary"
+            copyable={{ text: command, tooltips: ['Copy command', 'Copied'] }}
+            style={{ fontSize: 12 }}
+          />
+        ) : undefined
+      }
+      input={
+        <Flex vertical gap={8} style={{ minWidth: 0 }}>
+          {command ? (
+            <pre
+              style={{
+                margin: 0,
+                maxHeight: '30vh',
+                overflow: 'auto',
+                padding: '10px 12px',
+                borderRadius: 6,
+                background: '#1e1e1e',
+                border: '1px solid #1e1e1e',
+                color: '#d4d4d4',
+                fontSize: 12,
+                lineHeight: 1.6,
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                fontFamily: MONOSPACE,
+              }}
+            >
+              <span style={{ color: '#6cc644', userSelect: 'none' }}>$ </span>
+              {command}
+            </pre>
+          ) : (
+            <ToolPlaceholder text="No command" />
+          )}
+          <InputMeta context={context} />
+        </Flex>
+      }
+      outputHeaderExtra={
+        <Tag
+          color={status.color}
+          style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}
+        >
+          {status.text}
+        </Tag>
+      }
+      output={
+        <Flex vertical gap={8} style={{ minWidth: 0 }}>
+          <OutputMetrics context={context} />
+          {stdout ? (
+            <CodePanel text={stdout} tone="terminal" />
+          ) : (
+            <ToolPlaceholder text="No output" />
+          )}
+        </Flex>
+      }
+      executing={<ToolLoading text="Command is running in the terminal…" />}
+      errorTitle="Exec failed"
+    />
   );
 };
 

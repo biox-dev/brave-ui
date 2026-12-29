@@ -1,16 +1,17 @@
 import type { FC } from 'react';
-import { Alert, Flex, Tag, Typography } from 'antd';
+import { Flex, Tag, Typography } from 'antd';
 import type { ToolCallViewContext } from '../core/types';
 import {
   CodePanel,
   MarkdownPanel,
   MetaTag,
   ToolLoading,
-  ToolPlaceholder,
   ToolSection,
 } from '../core/shared';
 import { ChangedFields } from '../core/result';
 import { prettyJSONIfPossible } from '../core/resource-files';
+import { readOutputError } from '../core/output';
+import { ToolViewShell } from '../core/layout';
 import {
   prettyValue,
   readBoolean,
@@ -50,7 +51,7 @@ const CreateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
   return (
     <Flex vertical gap={12}>
       {hasMeta && (
-        <ToolSection title="Input · Metadata">
+        <ToolSection title="Metadata">
           <Flex vertical gap={6} style={{ minWidth: 0 }}>
             {name && (
               <Text strong style={{ fontSize: 13 }}>
@@ -78,19 +79,19 @@ const CreateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
       )}
 
       {hasContent && (
-        <ToolSection title="Input · Script content">
+        <ToolSection title="Script content">
           <CodePanel text={scriptContent} maxHeight="40vh" />
         </ToolSection>
       )}
 
       {hasIOSchema && (
-        <ToolSection title="Input · IO schema">
+        <ToolSection title="IO schema">
           <CodePanel text={prettyJSONIfPossible(ioSchema)} maxHeight="32vh" />
         </ToolSection>
       )}
 
       {hasContract && (
-        <ToolSection title="Input · IO contract">
+        <ToolSection title="IO contract">
           <Flex vertical gap={8}>
             {inputs.length > 0 && (
               <Flex vertical gap={4} style={{ minWidth: 0 }}>
@@ -113,7 +114,7 @@ const CreateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
       )}
 
       {hasReadme && (
-        <ToolSection title="Input · README">
+        <ToolSection title="README">
           <MarkdownPanel text={readme} />
         </ToolSection>
       )}
@@ -121,107 +122,55 @@ const CreateScriptInputView: FC<{ input: Record<string, unknown> | null }> = ({ 
   );
 };
 
-const ExecutingView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const input = context.inputRecord;
-  const name = (readString(input, 'name') ?? '').trim();
-  const scriptType = (readString(input, 'script_type') ?? '').trim();
-  const containerTemplateID = stripRefPrefix(
-    readString(input, 'container_template_id'),
-    '@container:',
-  );
-
-  return (
-    <ToolSection title="Script">
-      <Flex vertical gap={8}>
-        <ToolLoading text={name ? `Creating script "${name}"…` : 'Creating script…'} />
-        {(scriptType || containerTemplateID) && (
-          <Flex align="center" gap={6} wrap>
-            {scriptType && <MetaTag label="type" value={scriptType} color="blue" />}
-            {containerTemplateID && (
-              <MetaTag label="container" value={`#${containerTemplateID}`} mono />
-            )}
-          </Flex>
-        )}
-      </Flex>
-    </ToolSection>
-  );
-};
-
 /**
  * `create_script` 的工具视图。
  *
- * 输出是 ScriptWriteResult（script_id / script_key / 主文件与 io_schema 路径等），
- * 因此按「创建结果概要（Created）+ Changed」展示；下方补充入参详情：
- * 元数据、脚本正文、io_schema、inputs/outputs 与 README。
+ * 统一走 `ToolViewShell`：Input 展示入参详情（元数据、脚本正文、io_schema、
+ * inputs/outputs 与 README），Output 展示创建结果（Created 概要 + Changed），
+ * 底部保留 Raw payload。
  */
 const CreateScriptView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  if (context.executing) return <ExecutingView context={context} />;
-
-  const outputText = context.output.trim();
   const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() || (context.isError && !out ? outputText : '');
-
-  if (!outputText && !context.executing) {
-    return (
-      <Flex vertical gap={16}>
-        <ToolSection title="Script">
-          <ToolPlaceholder text="No output" />
-        </ToolSection>
-        <CreateScriptInputView input={context.inputRecord} />
-      </Flex>
-    );
-  }
-
+  const error = readOutputError(context);
   const summary = parseScriptWriteSummary(out);
   const created = readBoolean(out, 'created') === true;
   const changed = readStringArray(out, 'changed');
+  const name = (readString(context.inputRecord, 'name') ?? '').trim();
 
-  return (
-    <Flex vertical gap={16}>
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="Create script failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
-        />
-      )}
-
-      {out && (
-        <>
-          <ScriptOverview
-            summary={summary}
-            title="Script"
-            extra={
-              created ? (
-                <Tag
-                  color="success"
-                  style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}
-                >
-                  Created
-                </Tag>
-              ) : undefined
-            }
-          />
-          {changed.length > 0 && (
-            <ToolSection title="Changed">
-              <ChangedFields changed={changed} />
-            </ToolSection>
-          )}
-        </>
-      )}
-
-      {!out && !errorText && (
-        <ToolSection title="Output">
-          <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
+  const output = out ? (
+    <Flex vertical gap={12} style={{ minWidth: 0 }}>
+      <ScriptOverview
+        summary={summary}
+        title="Script"
+        extra={
+          created ? (
+            <Tag color="success" style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
+              Created
+            </Tag>
+          ) : undefined
+        }
+      />
+      {changed.length > 0 && (
+        <ToolSection title="Changed">
+          <ChangedFields changed={changed} />
         </ToolSection>
       )}
-
-      <CreateScriptInputView input={context.inputRecord} />
     </Flex>
+  ) : error ? null : undefined;
+
+  return (
+    <ToolViewShell
+      context={context}
+      input={
+        context.inputRecord ? <CreateScriptInputView input={context.inputRecord} /> : undefined
+      }
+      output={output}
+      outputLabel="Script"
+      executing={
+        <ToolLoading text={name ? `Creating script "${name}"…` : 'Creating script…'} />
+      }
+      errorTitle="Create script failed"
+    />
   );
 };
 
