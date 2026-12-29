@@ -1,30 +1,17 @@
 import type { FC } from 'react';
-import { Alert, Flex, Tag, Typography } from 'antd';
-import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  PathRow,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { Flex, Typography } from 'antd';
+import { MetaTag, PathRow } from '../core/shared';
+import { createListToolView } from '../core/list';
 import {
   asRecord,
   readBoolean,
   readID,
   readNumber,
-  readRecordArray,
   readString,
   stripRefPrefix,
 } from '../core/utils';
 import { formatDateTime } from '@/utils/time';
-import {
-  ExpandableBlock,
-  FilterTags,
-  RequestParamBlock,
-  StatusTag,
-} from './shared';
+import { ExpandableBlock, RequestParamBlock, StatusTag } from './shared';
 
 const { Text } = Typography;
 
@@ -173,98 +160,15 @@ const AnalysisNodeCard: FC<{ item: Record<string, unknown> }> = ({ item }) => {
  * 展示名称 / analysis_node_id / 节点类型 / 运行状态 / 退出码 / 绑定脚本 / 所属分析运行 /
  * 起止时间；工作目录、产物目录、params 与脚本路径、request_param 收进 Details 折叠区。
  */
-const ListProjectAnalysisNodeView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const filters = readFilters(context.inputRecord);
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Analysis nodes">
-        <Flex vertical gap={8}>
-          <ToolLoading text="Loading analysis nodes…" />
-          <FilterTags items={filters} />
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Analysis nodes">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
-  const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() ||
-    (context.isError && !out ? outputText : '');
-  const message = (readString(out, 'message') ?? '').trim();
-  const total = readNumber(out, 'total');
-  const projectID = readID(out, 'project_id');
-  const truncated = readBoolean(out, 'truncated') === true;
-  const nodes = readRecordArray(out, 'nodes');
-
-  return (
-    <Flex vertical gap={16}>
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="List analysis nodes failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
-        />
-      )}
-      {out && (!errorText || nodes.length > 0) ? (
-        <ToolSection
-          title="Analysis nodes"
-          extra={
-            <>
-              {projectID && <MetaTag label="project" value={`#${projectID}`} mono />}
-              {!errorText && total !== undefined && <MetaTag label="total" value={total} />}
-              {truncated && (
-                <Tag
-                  color="warning"
-                  style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}
-                >
-                  Truncated
-                </Tag>
-              )}
-            </>
-          }
-        >
-          <Flex vertical gap={10}>
-            <FilterTags items={filters} />
-            {message && !errorText && (
-              <Alert type={truncated ? 'warning' : 'info'} showIcon message={message} />
-            )}
-            {nodes.length === 0 ? (
-              <ToolPlaceholder text="No matching analysis nodes" />
-            ) : (
-              <Flex vertical gap={10}>
-                {nodes.map((item, index) => (
-                  <AnalysisNodeCard
-                    key={readID(item, 'analysis_node_id') ?? index}
-                    item={item}
-                  />
-                ))}
-              </Flex>
-            )}
-          </Flex>
-        </ToolSection>
-      ) : (
-        !out &&
-        !errorText && (
-          <ToolSection title="Output">
-            <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
-          </ToolSection>
-        )
-      )}
-    </Flex>
-  );
-};
+const ListProjectAnalysisNodeView = createListToolView({
+  title: 'Analysis nodes',
+  executingText: 'Loading analysis nodes…',
+  emptyText: 'No matching analysis nodes',
+  itemsKey: 'nodes',
+  errorTitle: 'List analysis nodes failed',
+  itemKey: (item) => readID(item, 'analysis_node_id'),
+  filters: readFilters,
+  renderItem: (item) => <AnalysisNodeCard item={item} />,
+});
 
 export default ListProjectAnalysisNodeView;

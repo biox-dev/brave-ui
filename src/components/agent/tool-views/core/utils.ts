@@ -72,6 +72,22 @@ export function readStringArray(
     .map((item) => item.trim());
 }
 
+/**
+ * 读取任意数组并转成可展示文本行（字符串原样，对象 JSON 美化）。
+ *
+ * 用于 `errors` / `warnings` / `input_validation_errors` 这类元素类型不固定的字符串列表。
+ */
+export function readDisplayStrings(
+  record: Record<string, unknown> | null,
+  key: string,
+): string[] {
+  const raw = record?.[key];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => (typeof item === 'string' ? item.trim() : prettyValue(item)))
+    .filter((item) => item !== '');
+}
+
 /** 剥离界面引用 chip 的前缀（如 @script: / @workflow:），返回裸 ID。 */
 export function stripRefPrefix(raw: string | undefined, prefix: string): string {
   const value = (raw ?? '').trim();
@@ -97,6 +113,20 @@ export function readNumber(record: Record<string, unknown> | null, key: string):
 export function readBoolean(record: Record<string, unknown> | null, key: string): boolean | undefined {
   const value = record?.[key];
   return typeof value === 'boolean' ? value : undefined;
+}
+
+/** 字节数格式化成可读大小（512 B / 1.2 KB / 3.4 MB）。 */
+export function formatBytes(bytes?: number): string | undefined {
+  if (bytes === undefined || !Number.isFinite(bytes)) return undefined;
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1024;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index++;
+  }
+  return `${Math.round(value * 10) / 10} ${units[index]}`;
 }
 
 /** 秒数格式化成紧凑时长（0.42s / 12.3s / 1m 05s）。 */

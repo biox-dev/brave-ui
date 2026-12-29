@@ -1,27 +1,16 @@
 import type { FC } from 'react';
-import { Alert, Flex, Tag, Typography } from 'antd';
-import type { ToolCallViewContext } from '../core/types';
-import {
-  CodePanel,
-  MetaTag,
-  MONOSPACE,
-  PathRow,
-  ToolLoading,
-  ToolPlaceholder,
-  ToolSection,
-} from '../core/shared';
+import { Flex, Typography } from 'antd';
+import { MetaTag, MONOSPACE, PathRow } from '../core/shared';
+import { createListToolView } from '../core/list';
 import {
   asRecord,
-  readBoolean,
   readID,
   readNumber,
-  readRecordArray,
   readString,
   stripRefPrefix,
 } from '../core/utils';
 import {
   ExpandableBlock,
-  FilterTags,
   NodeStatusCounts,
   RequestParamBlock,
   StatusTag,
@@ -132,95 +121,15 @@ const AnalysisRunCard: FC<{ item: Record<string, unknown> }> = ({ item }) => {
  * 每条运行用卡片展示名称 / analysis_id / job_status / 所属工作流 / 调度器 / 缓存策略 /
  * 节点状态分布；工作目录、params 路径与 request_param 收进 Details 折叠区。
  */
-const ListProjectAnalysisWorkflowView: FC<{ context: ToolCallViewContext }> = ({ context }) => {
-  const filters = readFilters(context.inputRecord);
-
-  if (context.executing) {
-    return (
-      <ToolSection title="Analysis runs">
-        <Flex vertical gap={8}>
-          <ToolLoading text="Loading analysis runs…" />
-          <FilterTags items={filters} />
-        </Flex>
-      </ToolSection>
-    );
-  }
-
-  const outputText = context.output.trim();
-  if (!outputText) {
-    return (
-      <ToolSection title="Analysis runs">
-        <ToolPlaceholder text="No output" />
-      </ToolSection>
-    );
-  }
-
-  const out = context.outputRecord;
-  const errorText =
-    (readString(out, 'error') ?? '').trim() ||
-    (context.isError && !out ? outputText : '');
-  const message = (readString(out, 'message') ?? '').trim();
-  const total = readNumber(out, 'total');
-  const projectID = readID(out, 'project_id');
-  const truncated = readBoolean(out, 'truncated') === true;
-  const analyses = readRecordArray(out, 'analyses');
-
-  return (
-    <Flex vertical gap={16}>
-      {errorText && (
-        <Alert
-          type="error"
-          showIcon
-          message="List analysis runs failed"
-          description={
-            <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{errorText}</span>
-          }
-        />
-      )}
-      {out && (!errorText || analyses.length > 0) ? (
-        <ToolSection
-          title="Analysis runs"
-          extra={
-            <>
-              {projectID && <MetaTag label="project" value={`#${projectID}`} mono />}
-              {!errorText && total !== undefined && <MetaTag label="total" value={total} />}
-              {truncated && (
-                <Tag
-                  color="warning"
-                  style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}
-                >
-                  Truncated
-                </Tag>
-              )}
-            </>
-          }
-        >
-          <Flex vertical gap={10}>
-            <FilterTags items={filters} />
-            {message && !errorText && (
-              <Alert type={truncated ? 'warning' : 'info'} showIcon message={message} />
-            )}
-            {analyses.length === 0 ? (
-              <ToolPlaceholder text="No matching analysis runs" />
-            ) : (
-              <Flex vertical gap={10}>
-                {analyses.map((item, index) => (
-                  <AnalysisRunCard key={readID(item, 'analysis_id') ?? index} item={item} />
-                ))}
-              </Flex>
-            )}
-          </Flex>
-        </ToolSection>
-      ) : (
-        !out &&
-        !errorText && (
-          <ToolSection title="Output">
-            <CodePanel text={outputText} tone={context.isError ? 'danger' : 'default'} />
-          </ToolSection>
-        )
-      )}
-    </Flex>
-  );
-};
+const ListProjectAnalysisWorkflowView = createListToolView({
+  title: 'Analysis runs',
+  executingText: 'Loading analysis runs…',
+  emptyText: 'No matching analysis runs',
+  itemsKey: 'analyses',
+  errorTitle: 'List analysis runs failed',
+  itemKey: (item) => readID(item, 'analysis_id'),
+  filters: readFilters,
+  renderItem: (item) => <AnalysisRunCard item={item} />,
+});
 
 export default ListProjectAnalysisWorkflowView;

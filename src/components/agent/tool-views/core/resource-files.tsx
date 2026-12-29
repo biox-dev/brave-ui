@@ -140,6 +140,23 @@ const ResourceFilePanel: FC<{ entry: ResourceFileEntry }> = ({ entry }) => {
   );
 };
 
+/** 入参里请求的 files（ResourceFile key 列表）标签行。 */
+export const RequestedFilesTags: FC<{ files: string[] }> = ({ files }) => {
+  if (files.length === 0) return null;
+  return (
+    <Flex align="center" gap={6} wrap>
+      <Text type="secondary" style={{ fontSize: 11 }}>
+        Requested files
+      </Text>
+      {files.map((file) => (
+        <Tag key={file} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
+          {RESOURCE_FILE_LABELS[file] ?? file}
+        </Tag>
+      ))}
+    </Flex>
+  );
+};
+
 /** 资源文件区块：按文件类型展示路径、存在标记与正文（README 渲染 Markdown，JSON 自动美化）。 */
 export const ResourceFileList: FC<{
   files: ResourceFileEntry[];

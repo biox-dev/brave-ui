@@ -106,6 +106,17 @@ export const MetaTag: FC<{
   </Tag>
 );
 
+/** 紧凑的小标签（纯值，无 label）。 */
+export const SmallTag: FC<{ children: ReactNode; color?: string; title?: string }> = ({
+  children,
+  color,
+  title,
+}) => (
+  <Tag color={color} title={title} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
+    {children}
+  </Tag>
+);
+
 /** 「小标题 + 值」的指标项（exit code / duration / session 等）。 */
 export const Metric: FC<{ label: string; value: ReactNode; mono?: boolean; title?: string }> = ({
   label,

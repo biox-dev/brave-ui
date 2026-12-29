@@ -54,40 +54,40 @@ function statusOf(context: ToolCallViewContext): StatusInfo {
   return { color: 'default', text: 'Finished' };
 }
 
-/** 输入侧的终端参数标签：容器、端持久性、等待策略、超时。 */
+/** 输入侧的终端参数标签：等待策略、超时、是否推送 UI 事件。 */
 const InputMeta: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const input = context.inputRecord;
   if (!input) return null;
 
-  const containerID = readString(input, 'container_template_id');
-  const persistent = readBoolean(input, 'persistent') === true;
   const wait = readBoolean(input, 'wait') !== false;
+  const notifyUI = readBoolean(input, 'notify_ui') === true;
   const timeout = readNumber(input, 'timeout_seconds');
 
   return (
     <Flex align="center" gap={6} wrap>
-      {containerID && (
-        <MetaTag label="container" value={`#${containerID}`} mono title="Container template ID" />
-      )}
-      <MetaTag
-        value={persistent ? 'Persistent' : 'One-shot'}
-        color={persistent ? 'purple' : undefined}
-        title={
-          persistent
-            ? 'State is kept across calls until the terminal idles out or is closed'
-            : 'Container is destroyed as soon as the command finishes'
-        }
-      />
       <MetaTag
         value={wait ? 'Wait for exit' : 'Detached'}
-        title={wait ? 'The call waits for the command to finish' : 'Command is only delivered, not awaited'}
+        title={
+          wait
+            ? 'The call waits for the command to finish'
+            : 'Command is only delivered, not awaited'
+        }
       />
-      {wait && timeout !== undefined && <MetaTag label="timeout" value={`${timeout}s`} />}
+      {wait && timeout !== undefined && timeout > 0 && (
+        <MetaTag label="timeout" value={`${timeout}s`} />
+      )}
+      {notifyUI && (
+        <MetaTag
+          value="notify UI"
+          color="purple"
+          title="Pushes terminal.exec events to the UI"
+        />
+      )}
     </Flex>
   );
 };
 
-/** 输出侧的指标行：退出码、耗时、终端会话、截断标记。 */
+/** 输出侧的指标行：退出码、耗时、终端会话、容器模板、截断标记。 */
 const OutputMetrics: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const out = context.outputRecord;
   if (!out) return null;
@@ -95,8 +95,11 @@ const OutputMetrics: FC<{ context: ToolCallViewContext }> = ({ context }) => {
   const exitCode = readNumber(out, 'exit_code');
   const duration = formatDurationSeconds(readNumber(out, 'duration_seconds'));
   const sessionID = readString(out, 'session_id');
+  const containerID = readString(out, 'container_template_id');
   const truncated = readBoolean(out, 'output_truncated') === true;
-  if (exitCode === undefined && !duration && !sessionID && !truncated) return null;
+  if (exitCode === undefined && !duration && !sessionID && !containerID && !truncated) {
+    return null;
+  }
 
   return (
     <Flex align="center" gap={12} wrap>
@@ -105,6 +108,14 @@ const OutputMetrics: FC<{ context: ToolCallViewContext }> = ({ context }) => {
       )}
       {duration && <Metric label="duration" value={duration} title="Wall-clock execution time" />}
       {sessionID && <Metric label="session" value={sessionID} mono title={sessionID} />}
+      {containerID && (
+        <MetaTag
+          label="container"
+          value={`#${containerID}`}
+          mono
+          title="Container template ID"
+        />
+      )}
       {truncated && (
         <Tag color="warning" style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px' }}>
           Output truncated

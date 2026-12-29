@@ -40,13 +40,16 @@ export const ChangedFields: FC<{ changed?: string[] }> = ({ changed }) => {
 };
 
 /** 写入类工具输出的 warnings（如 workflow.json 重新生成失败等非致命提示）。 */
-export const WarningsBlock: FC<{ warnings?: string[] }> = ({ warnings }) => {
+export const WarningsBlock: FC<{ warnings?: string[]; title?: string }> = ({
+  warnings,
+  title,
+}) => {
   if (!warnings || warnings.length === 0) return null;
   return (
     <Alert
       type="warning"
       showIcon
-      message={warnings.length === 1 ? 'Warning' : `Warnings (${warnings.length})`}
+      message={title ?? (warnings.length === 1 ? 'Warning' : `Warnings (${warnings.length})`)}
       description={
         <Flex vertical gap={4}>
           {warnings.map((warning, index) => (
@@ -57,6 +60,37 @@ export const WarningsBlock: FC<{ warnings?: string[] }> = ({ warnings }) => {
         </Flex>
       }
     />
+  );
+};
+
+/** 批量操作 / 导入类工具输出的 errors（逐条失败原因）。 */
+export const ErrorsBlock: FC<{ errors?: string[]; title?: string }> = ({ errors, title }) => {
+  if (!errors || errors.length === 0) return null;
+  return (
+    <Alert
+      type="error"
+      showIcon
+      message={title ?? (errors.length === 1 ? 'Error' : `Errors (${errors.length})`)}
+      description={
+        <Flex vertical gap={4}>
+          {errors.map((error, index) => (
+            <span key={index} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              • {error}
+            </span>
+          ))}
+        </Flex>
+      }
+    />
+  );
+};
+
+/** 写入类工具输出的 changed 字段区块（标题 + ChangedFields）。 */
+export const ChangedSection: FC<{ changed?: string[] }> = ({ changed }) => {
+  if (!changed || changed.length === 0) return null;
+  return (
+    <ToolSection title="Changed">
+      <ChangedFields changed={changed} />
+    </ToolSection>
   );
 };
 
