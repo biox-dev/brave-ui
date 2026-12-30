@@ -68,10 +68,17 @@ const createColumns = ({
               {value || "-"}
             </Text>
           </Space>
+          {/* CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环崩溃（antd#53869）。 */}
           <Text
             type="secondary"
-            style={{ fontSize: 12, maxWidth: 240 }}
-            ellipsis={{ tooltip: record.description }}
+            style={{
+              fontSize: 12,
+              maxWidth: 240,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={record.description || undefined}
           >
             {record.description || "No description"}
           </Text>

@@ -284,6 +284,7 @@ export function ToolCallRow({
             {purpose}
           </Text>
         ) : preview ? (
+          // CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环崩溃（antd#53869）。
           <Text
             type="secondary"
             style={{
@@ -291,8 +292,11 @@ export function ToolCallRow({
               minWidth: 0,
               fontSize: 12,
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
             }}
-            ellipsis={{ tooltip: preview }}
+            title={preview}
           >
             {preview}
           </Text>

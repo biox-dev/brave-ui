@@ -72,7 +72,18 @@ const AgentToolCallDetail: FC<AgentToolCallDetailProps> = ({
           </Tag>
         )}
         {purpose && (
-          <Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: purpose }}>
+          // CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环崩溃（antd#53869）。
+          <Text
+            type="secondary"
+            style={{
+              fontSize: 12,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={purpose}
+          >
             {purpose}
           </Text>
         )}

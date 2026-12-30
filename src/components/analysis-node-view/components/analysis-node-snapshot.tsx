@@ -177,7 +177,8 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id, onSelectScriptNode, select
                         <Typography.Text
                             type="secondary"
                             className="analysis-snapshot-stat-label"
-                            ellipsis={{ tooltip: key }}
+                            title={key}
+                            style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                         >
                             {key}
                         </Typography.Text>
@@ -193,7 +194,12 @@ const AnalysisNodeSnapshot: FC<any> = ({ analysis_id, onSelectScriptNode, select
                     <div className="analysis-snapshot-dag-title">
                         <Typography.Text strong>{zh ? "运行态流程" : "Runtime DAG"}</Typography.Text>
                         {data?.workflow_name ? (
-                            <Typography.Text type="secondary" ellipsis={{ tooltip: data.workflow_name }}>
+                            // CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环崩溃（antd#53869）。
+                            <Typography.Text
+                                type="secondary"
+                                title={data.workflow_name}
+                                style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            >
                                 {data.workflow_name}
                             </Typography.Text>
                         ) : null}

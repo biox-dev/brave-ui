@@ -92,10 +92,17 @@ const AnalysisCacheStatus: FC<AnalysisCacheStatusProps> = ({ analysis_id, close 
 			render: (_: unknown, record: AnalysisNodeFingerprintListItem) => {
 				const label = record.name || record.node_id || record.analysis_node_id;
 				return (
+					// CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环崩溃（antd#53869）。
 					<Typography.Text
 						strong
-						ellipsis={{ tooltip: label }}
-						style={{ display: "block", maxWidth: "100%", whiteSpace: "nowrap" }}
+						title={label}
+						style={{
+							display: "block",
+							maxWidth: "100%",
+							whiteSpace: "nowrap",
+							overflow: "hidden",
+							textOverflow: "ellipsis",
+						}}
 					>
 						{label}
 					</Typography.Text>
