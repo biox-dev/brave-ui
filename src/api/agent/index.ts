@@ -296,6 +296,26 @@ export interface AgentConversationItem {
   updated_at: string;
 }
 
+/**
+ * 「子 Agent」列表条目（对应后端 service.SessionChildSummary）。
+ *
+ * 由独立的 /agent/session/children 接口返回，只含静态信息（ID / 标题 / 模型溯源 / 时间）：
+ * 子 Agent 在父任务内执行，子会话没有独立任务行，因此不携带运行状态；
+ * 实时进度由打开的子会话嵌入视图（既有的会话详情 + 订阅接口）呈现。
+ */
+export interface AgentSessionChildItem {
+  /** 子会话 ID（雪花 ID 字符串）：打开子会话详情 / 订阅实时流时作为会话 ID 使用。 */
+  id: string;
+  parent_session_id: string;
+  /** 子会话标题（子任务名或截取的 prompt 首行）。 */
+  title?: string;
+  /** 子 Agent 执行时写入的 Provider / Model 溯源信息（可为空）。 */
+  provider?: string;
+  model?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** 会话当前轮次的状态快照（对应后端 service.ActiveTaskStatus）。 */
 export interface AgentActiveTaskStatus {
   status: string;
@@ -378,6 +398,14 @@ export const getConversationApi = (id: string, params?: AgentConversationGetQuer
 // 会话结果面板只需要 resources，用它刷新比拉一页消息更轻。
 export const getSessionMetaApi = (id: string) => {
   return http.get<AgentConversationItem>("/agent/session/meta", { params: { id } });
+};
+
+// 获取会话的子会话（子 Agent）列表。
+//
+// 独立于会话详情的轻量接口：子 Agent 的运行状态变化频繁，子 Agent 面板按需拉取；
+// 标题生成等内部子会话不会出现在结果中。
+export const listAgentSessionChildrenApi = (id: string) => {
+  return http.get<AgentSessionChildItem[]>("/agent/session/children", { params: { id } });
 };
 
 // 编辑会话结果：整体替换会话的资源类型列表（空数组表示清空）。
@@ -483,7 +511,8 @@ export const unsubscribeAgentSessionApi = (sessionId: string) => {
 // 会话结果（会话产出的资源类型）。
 // analysis 对应 create_analysis_workflow / update_analysis_workflow 创建或修改的分析运行；
 // project_report 对应 create_report / update_report 创建或修改的项目报告；
-// plan 对应 create_plan / update_plan 创建或修改的 agent 计划。
+// plan 对应 create_plan / update_plan 创建或修改的 agent 计划；
+// agent 对应 agent 工具在本会话派生的子 Agent 会话（/agent/session/children 返回列表）。
 export type AgentSessionResourceType =
   | "script"
   | "workflow"
@@ -491,7 +520,8 @@ export type AgentSessionResourceType =
   | "analysis"
   | "project_report"
   | "plan"
-  | "file";
+  | "file"
+  | "agent";
 
 // 获取单个 Agent 任务。
 export const getAgentTaskApi = (id: string) => {

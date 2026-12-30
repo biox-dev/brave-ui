@@ -40,6 +40,7 @@ const SECTIONS: {
   resourceType: AgentSessionResourceType;
   view: string;
 }[] = [
+  { resourceType: 'agent', view: 'agentChildSessionList' },
   { resourceType: 'plan', view: 'planTable' },
   { resourceType: 'script', view: 'scriptPage' },
   { resourceType: 'workflow', view: 'workflowPage' },
@@ -54,6 +55,7 @@ const RESOURCE_TYPE_LABELS: Record<
   AgentSessionResourceType,
   { zh: string; en: string }
 > = {
+  agent: { zh: '子智能体', en: 'Sub agents' },
   plan: { zh: '分析方案', en: 'Plan' },
   script: { zh: '脚本', en: 'Scripts' },
   workflow: { zh: '工作流', en: 'Workflows' },

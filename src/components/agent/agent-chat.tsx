@@ -175,6 +175,15 @@ interface AgentChatProps {
    * 会话页用它把地址同步成 `/session/:sessionId`，保证刷新与左侧列表高亮一致。
    */
   onConversationChange?: (conversationId?: string) => void;
+  /**
+   * 嵌入模式：子 Agent 会话在右侧工作区标签里的展示形态（见 agent-child-session-list）。
+   *
+   * 与主会话复用同一套消息渲染 / 实时流 / 订阅逻辑，仅裁剪会话级操作：
+   *   - 不注册全局 "agent-chat" 组件（该 id 归主会话实例所有）；
+   *   - 不加载 Profile 上下文、不渲染顶部操作栏与输入框（子会话不是可续写的对话）；
+   *   - 隐藏每轮的 Fork / Delete / Retry 操作。
+   */
+  embedded?: boolean;
 }
 
 /**
@@ -238,6 +247,7 @@ const MessageRow = memo(function MessageRow({
   forking,
   forkDisabled,
   turnBusy,
+  readOnly = false,
   onFork,
   onDeleteTurn,
   onRetryTurn,
@@ -254,6 +264,8 @@ const MessageRow = memo(function MessageRow({
   /** 该轮正在删除 / 重试：只锁住被点击的那条按钮。 */
   turnBusy: boolean;
   forkDisabled: boolean;
+  /** 只读展示（子 Agent 嵌入视图）：不渲染 Fork / Delete / Retry 操作行。 */
+  readOnly?: boolean;
   onFork: (forkSeq: number) => void;
   onDeleteTurn: (message: ChatMessage) => void;
   onRetryTurn: (message: ChatMessage) => void;
@@ -347,8 +359,8 @@ const MessageRow = memo(function MessageRow({
         {isTurnEnd && usage && m.role === "assistant" && <TurnUsageLine usage={usage} />}
         {/* 分叉入口挂在消息内容下方：只在「每轮结束」的消息上出现，
             行高常驻以保证布局稳定，鼠标悬停该条消息时才可见
-            （见文件末尾注入的 hover 样式）。 */}
-        {isTurnEnd && (
+            （见文件末尾注入的 hover 样式）。只读视图（子 Agent 嵌入展示）不渲染操作行。 */}
+        {isTurnEnd && !readOnly && (
           <Flex
             className="agent-chat-msg-actions"
             justify={m.role === "user" ? "flex-end" : "flex-start"}
@@ -453,6 +465,7 @@ const AgentChat: FC<AgentChatProps> = ({
   conversationId: initialConversationId,
   onCancel,
   onConversationChange,
+  embedded = false,
 }) => {
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
   // 当前登录用户：Agent Profile 只能来自 userInfo（切换时同步更新 UserState）。
@@ -474,6 +487,8 @@ const AgentChat: FC<AgentChatProps> = ({
   // 当前选中会话是否有一轮进行中（running / waiting_permission）。
   const [sending, setSending] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  // 嵌入视图顶部刷新按钮的进行中状态（重拉历史 + 重订阅实时快照）。
+  const [reloadingConversation, setReloadingConversation] = useState(false);
   // 正在从哪条消息 fork（seq），用于只锁住被点击的那条按钮。
   const [forkingFromSeq, setForkingFromSeq] = useState<number>();
   // 正在删除 / 重试哪一轮（task ID），同样只锁住被点击的那条按钮。
@@ -615,15 +630,23 @@ const AgentChat: FC<AgentChatProps> = ({
     }
   }, []);
 
-  // 挂载时自动解析一次。
+  // 挂载时自动解析一次（嵌入视图不加载：子会话的展示不需要 Profile 上下文）。
   useEffect(() => {
+    if (embedded) {
+      return;
+    }
     void loadProfileContext();
-  }, [loadProfileContext]);
+  }, [embedded, loadProfileContext]);
 
   // 注册本组件实例到 component store（id = "agent-chat"），对外暴露
   // loadProfileContext（Profile 等 UI 保存后触发解析）与 reloadConversation（会话页 header 刷新）。
+  // 嵌入视图（子 Agent 标签）不注册：该 id 归主会话实例所有，重复注册 / 卸载会让
+  // 会话页的刷新按钮失效。
   const { register: registerComponent, unregister: unregisterComponent } = useComponentStore();
   useEffect(() => {
+    if (embedded) {
+      return;
+    }
     registerComponent("store", "agent-chat", {
       loadProfileContext,
       reloadConversation: () => reloadConversationRef.current(),
@@ -631,7 +654,7 @@ const AgentChat: FC<AgentChatProps> = ({
     return () => {
       unregisterComponent("store", "agent-chat");
     };
-  }, [loadProfileContext, registerComponent, unregisterComponent]);
+  }, [embedded, loadProfileContext, registerComponent, unregisterComponent]);
 
   // 加载会话首屏 / 最新一页：切换会话、手动刷新、轮次结束时使用（重置分页状态）。
   const applySessionPage = useCallback((conv: AgentConversationItem) => {
@@ -1642,7 +1665,9 @@ const AgentChat: FC<AgentChatProps> = ({
   return (
     <Flex vertical style={{ height: "100%", minHeight: 480 }}>
       {/* 头部：单行解决「会话操作 + 上下文 + Profile」，窄屏时自动换行。
-          会话切换 / New Chat 在左侧「Agent 会话」面板，不占用这里。 */}
+          会话切换 / New Chat 在左侧「Agent 会话」面板，不占用这里。
+          嵌入视图（子 Agent 工作区标签）不渲染：子会话展示不需要 Profile 操作栏。 */}
+      {!embedded && (
       <Flex
         vertical
         gap={10}
@@ -1748,6 +1773,38 @@ const AgentChat: FC<AgentChatProps> = ({
           </Flex>
         </Flex>
       </Flex>
+      )}
+
+      {/* 嵌入视图（子 Agent 工作区标签）顶部：不渲染主会话的 Profile 操作栏，
+          仅提供一个「刷新」按钮——重拉最新一页历史并重新订阅实时快照，
+          与会话页 header 的刷新入口共用 handleReloadConversation。
+          上下等距 padding 保证按钮在顶栏内垂直居中，右侧 12px 间距
+          与消息区的水平 padding 对齐，避免按钮贴住容器边缘。 */}
+      {embedded && (
+        <Flex
+          align="center"
+          justify="flex-end"
+          style={{
+            flexShrink: 0,
+            padding: "4px 12px 4px 0",
+            marginBottom: 12,
+            borderBottom: "1px solid #f0f0f0",
+          }}
+        >
+          <Button
+            size="small"
+            icon={<ReloadOutlined />}
+            loading={reloadingConversation}
+            title="Refresh messages"
+            onClick={() => {
+              setReloadingConversation(true);
+              void handleReloadConversation().finally(() =>
+                setReloadingConversation(false),
+              );
+            }}
+          />
+        </Flex>
+      )}
 
       {/* 消息区域：历史消息与实时块共用同一个列表；实时块只在当前轮存在，
           轮次结束 / 切换会话 / 重新加载历史后清空。 */}
@@ -1798,6 +1855,7 @@ const AgentChat: FC<AgentChatProps> = ({
                   forking={forkingFromSeq === forkSeq}
                   turnBusy={busyTaskId === m.taskId}
                   forkDisabled={forkingFromSeq !== undefined || busyTaskId !== undefined}
+                  readOnly={embedded}
                   onFork={handleForkFromMessage}
                   onDeleteTurn={handleDeleteTurn}
                   onRetryTurn={handleRetryTurn}
@@ -2000,15 +2058,18 @@ const AgentChat: FC<AgentChatProps> = ({
       )}
 
       {/* 输入区：独立的 AgentSender 组件，目前只提供「文件引用」功能按钮。
-          发送 / 停止由 Sender 内置按钮负责，发送中锁定输入。 */}
-      <AgentSender
-        value={input}
-        onChange={setInput}
-        onSubmit={(text, refs) => void handleSend(text, refs)}
-        loading={sending}
-        onCancel={handleCancelTask}
-        placeholder="Type a message… (Enter to send, Shift+Enter for newline)"
-      />
+          发送 / 停止由 Sender 内置按钮负责，发送中锁定输入。
+          嵌入视图（子 Agent 标签）只读展示：不提供输入框。 */}
+      {!embedded && (
+        <AgentSender
+          value={input}
+          onChange={setInput}
+          onSubmit={(text, refs) => void handleSend(text, refs)}
+          loading={sending}
+          onCancel={handleCancelTask}
+          placeholder="Type a message… (Enter to send, Shift+Enter for newline)"
+        />
+      )}
     </Flex>
   );
 };
