@@ -188,17 +188,20 @@ const App: React.FC = () => {
         >
           <ActivityBar
             items={leftActivityItems}
-            activeKey={leftSideView}
+            // 左侧面板折叠后不再显示活动栏高亮。
+            activeKey={leftPanelCollapsed ? '' : leftSideView}
             onChange={(key) => {
               if (!isLeftPanelViewKey(key)) {
                 return;
               }
+              // 点击其他图标：选中并展开左侧面板；
+              // 再次点击当前已激活的图标：展开↔折叠切换。
+              const isSelfToggle = key === leftSideView;
               setLeftSideView(key);
-              // 折叠状态下点击活动栏图标，直接展开左侧面板
               dispatch(
                 setUserItem({
                   leftActivityKey: key,
-                  ...(leftPanelCollapsed ? { leftPanelCollapsed: false } : {}),
+                  leftPanelCollapsed: isSelfToggle ? !leftPanelCollapsed : false,
                 }),
               );
             }}
