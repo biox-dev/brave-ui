@@ -6,7 +6,7 @@ import { useAnalysisPageQuery } from "@/hooks/usePaginationV2";
 import type { AnalysisItem } from "@/api/analysis";
 import { useComponentStore } from "@/event-bus/stores/components";
 import { useStoreRender } from "@/context/render/RenderProvider";
-import AnalysisViewLayout from "@/pages/components-relation/tools/analysis-view-layout";
+import AnalysisViewLayout from "@/components/analysis-view/analysis-view-layout";
 import { http } from "@/api/client/http";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { useI18n } from "@/hooks/useI18n";

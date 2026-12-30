@@ -1,6 +1,6 @@
 import { FC, useEffect } from "react"
 import { useParams } from "react-router"
-import AnalysisViewLayout from "../components-relation/tools/analysis-view-layout"
+import AnalysisViewLayout from "@/components/analysis-view/analysis-view-layout"
 import { useStoreRender } from "@/context/render/RenderProvider"
 
 /**

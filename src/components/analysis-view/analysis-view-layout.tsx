@@ -81,4 +81,3 @@ const AnalysisViewLayout = ({ operatePipeline, analysisId, component, panelView,
 
 
 export default AnalysisViewLayout;
-

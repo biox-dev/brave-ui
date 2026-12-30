@@ -6,7 +6,7 @@ const importComponentLoaders = {
     workflow2: () => import('../../pages/components-relation/pipeline/components/pipeline-flow'),
     software: () => import('../../pages/components-relation/tools'),
     tools: () => import('../../pages/components-relation/tools'),
-    analysisTools: () => import('../../pages/components-relation/tools/analysis-tools'),
+    analysisTools: () => import('@/components/analysis-view/analysis-tools'),
 
     script: () => import('../../pages/components-relation/script'),
     file: () => import('../../pages/components-relation/file'),

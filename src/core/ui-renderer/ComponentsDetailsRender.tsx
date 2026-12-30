@@ -21,7 +21,7 @@ const ComponentScript = lazy(()=>import("../../pages/components-relation/compone
 const PreviewRelationExample = lazy(() => import('../../pages/components-relation/components/preview-example'))
 const ScriptView = lazy(() => import('../../pages/components-relation/components/script-view'))
 const FileView = lazy(() => import('../../pages/components-relation/components/file-view'))
-const AnalysisTools = lazy(() => import('../../pages/components-relation/tools/analysis-tools'))
+const AnalysisTools = lazy(() => import('@/components/analysis-view/analysis-tools'))
 const InputFileComponent = lazy(() => import('@/components/result-list/input-file-component'))
 const OutputFileComponent = lazy(() => import('@/components/result-list/output-file-component'))
 const AnalysisResultView = lazy(() => import('@/components/analysis-result-view/analysis-reuslt-view'))
