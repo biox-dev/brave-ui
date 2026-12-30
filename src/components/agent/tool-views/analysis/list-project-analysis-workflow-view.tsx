@@ -69,14 +69,28 @@ const AnalysisRunCard: FC<{ item: Record<string, unknown> }> = ({ item }) => {
           <StatusTag status={jobStatus} />
         </Flex>
         {analysisKey && (
-          <Text
-            type="secondary"
-            style={{ fontSize: 11, fontFamily: MONOSPACE }}
-            ellipsis={{ tooltip: analysisKey }}
-            copyable={{ text: analysisKey, tooltips: ['Copy', 'Copied'] }}
-          >
-            {analysisKey}
-          </Text>
+          // CSS 省略 + 原生 title + 独立复制按钮：ellipsis tooltip 测量与 copyable
+          // 组合在 React 19 下会无限循环崩溃（antd#53869 / antd#54452）。
+          <Flex align="center" gap={4} style={{ minWidth: 0 }}>
+            <Text
+              type="secondary"
+              style={{
+                fontSize: 11,
+                fontFamily: MONOSPACE,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={analysisKey}
+            >
+              {analysisKey}
+            </Text>
+            <Text
+              copyable={{ text: analysisKey, tooltips: ['Copy', 'Copied'] }}
+              style={{ fontSize: 12 }}
+            />
+          </Flex>
         )}
       </Flex>
       <Flex align="center" gap={6} wrap>

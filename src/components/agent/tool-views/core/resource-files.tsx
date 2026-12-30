@@ -94,10 +94,18 @@ const ResourceFilePanel: FC<{ entry: ResourceFileEntry }> = ({ entry }) => {
             {label}
           </Text>
           {entry.path && (
+            // CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环（antd#53869）。
             <Text
               type="secondary"
-              style={{ fontSize: 11, fontFamily: MONOSPACE }}
-              ellipsis={{ tooltip: entry.path }}
+              style={{
+                fontSize: 11,
+                fontFamily: MONOSPACE,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={entry.path}
             >
               {entry.path}
             </Text>

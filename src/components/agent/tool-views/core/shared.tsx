@@ -135,7 +135,13 @@ export const Metric: FC<{ label: string; value: ReactNode; mono?: boolean; title
   </Flex>
 );
 
-/** 路径行：小标题 + 等宽可复制路径（超长省略，hover 显示完整路径）。 */
+/**
+ * 路径行：小标题 + 等宽可复制路径（超长 CSS 省略，hover 用原生 title 显示完整路径）。
+ *
+ * 注意：不要用 `ellipsis={{ tooltip }}` + `copyable` 的组合 —— antd Typography 的
+ * 省略测量（二分查找 setState）在 React 19 下与 copyable 一起会触发无限循环，
+ * 导致 "Maximum update depth exceeded" 崩溃（antd#53869 / antd#54452，修复 PR 未合入）。
+ */
 export const PathRow: FC<{ label: string; value?: string; labelWidth?: number }> = ({
   label,
   value,
@@ -143,17 +149,25 @@ export const PathRow: FC<{ label: string; value?: string; labelWidth?: number }>
 }) => {
   if (!value) return null;
   return (
-    <Flex align="baseline" gap={8} style={{ minWidth: 0 }}>
+    <Flex align="center" gap={8} style={{ minWidth: 0 }}>
       <Text type="secondary" style={{ fontSize: 11, width: labelWidth, flexShrink: 0 }}>
         {label}
       </Text>
-      <Text
-        style={{ fontSize: 12, fontFamily: MONOSPACE, flex: 1, minWidth: 0 }}
-        ellipsis={{ tooltip: value }}
-        copyable={{ text: value, tooltips: ['Copy', 'Copied'] }}
+      <span
+        title={value}
+        style={{
+          fontSize: 12,
+          fontFamily: MONOSPACE,
+          flex: 1,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
       >
         {value}
-      </Text>
+      </span>
+      <Text copyable={{ text: value, tooltips: ['Copy', 'Copied'] }} style={{ fontSize: 12 }} />
     </Flex>
   );
 };

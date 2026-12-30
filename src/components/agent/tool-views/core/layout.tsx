@@ -68,7 +68,17 @@ const SectionPanel: FC<{
           {kind === 'input' ? 'Input' : 'Output'}
         </span>
         {label !== undefined && label !== null && label !== '' && (
-          <Text style={{ fontSize: 12 }} ellipsis={{ tooltip: typeof label === 'string' ? label : undefined }}>
+          // CSS 省略 + 原生 title：避免 antd ellipsis 测量在 React 19 下的无限循环（antd#53869）。
+          <Text
+            style={{
+              fontSize: 12,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={typeof label === 'string' ? label : undefined}
+          >
             {label}
           </Text>
         )}
