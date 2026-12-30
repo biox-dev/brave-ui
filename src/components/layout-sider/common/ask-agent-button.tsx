@@ -42,14 +42,7 @@ const AskAgentButton = ({ kind, id, label }: AskAgentButtonProps) => {
   };
 
   return (
-    <Tooltip
-      title={
-        value
-          ? (zh ? "询问 Agent" : "Ask Agent")
-          : (zh ? "资源未就绪" : "Resource not ready")
-      }
-    >
-      <Button
+    <Button
         type="text"
         size="small"
         icon={<RobotOutlined />}
@@ -57,7 +50,6 @@ const AskAgentButton = ({ kind, id, label }: AskAgentButtonProps) => {
         aria-label="Ask Agent"
         onClick={handleClick}
       />
-    </Tooltip>
   );
 };
 

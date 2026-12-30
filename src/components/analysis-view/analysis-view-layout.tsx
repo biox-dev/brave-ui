@@ -3,6 +3,7 @@ import { Button, Space, Tooltip } from 'antd';
 import { ControlOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import ViewResolver from '@/core/ui-renderer/ViewResolver';
 import PanelLayout from '@/components/common/panel-layout';
+import AskAgentButton from '@/components/layout-sider/common/ask-agent-button';
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from '@/components/edit-params/params-panel';
 import { invoke } from '@/core/ui-system/invokeV2';
 
@@ -12,6 +13,11 @@ import { invoke } from '@/core/ui-system/invokeV2';
  */
 const AnalysisViewLayout = ({ operatePipeline, analysisId, component, panelView, title }: any) => {
     const [paramsOpen, setParamsOpen] = useState(false)
+
+    // Ask Agent 引用目标：优先用路由传入的 analysisId，把当前分析作为 @analysis:<id>
+    // 引用插进 Agent 输入框（面板未打开时自动切过去），Agent 侧用 get_analysis_workflow
+    // 调研：运行状态 / 参数 / 节点分布。
+    const agentRefAnalysisId = String(analysisId ?? "").trim();
 
     return <ParamsPanelLayout
         open={paramsOpen && Boolean(analysisId)}
@@ -37,6 +43,23 @@ const AnalysisViewLayout = ({ operatePipeline, analysisId, component, panelView,
             title={title ?? "Analysis Report"}
             extra={
                 <Space size="small">
+                    {/* 把当前分析作为 @analysis:<id> 引用插进 Agent 输入框。 */}
+                    <Tooltip
+                        title={
+                            agentRefAnalysisId
+                                ? `Ask Agent about analysis ${agentRefAnalysisId}`
+                                : "Analysis is not loaded yet"
+                        }
+                    >
+                        <span>
+                            <AskAgentButton
+                                kind="analysis"
+                                id={agentRefAnalysisId}
+                                label={title || `Analysis-${agentRefAnalysisId}`}
+                            />
+                        </span>
+                    </Tooltip>
+
                     <Tooltip title="View cache status of all analysis nodes">
                         <Button
                             size="small"
