@@ -375,7 +375,11 @@ export interface AgentConversationGetQuery {
 }
 
 export interface AgentConversationPageQuery {
-  // 暂无额外过滤字段
+  /**
+   * 只返回该会话派生的子会话（子 Agent）：会话结果面板的「子智能体」分区复用会话列表时传入。
+   * 空表示当前项目下的顶层会话（子会话不进入顶层列表）。
+   */
+  parent_session_id?: string;
 }
 
 // 分页查询当前用户的会话。
@@ -400,10 +404,11 @@ export const getSessionMetaApi = (id: string) => {
   return http.get<AgentConversationItem>("/agent/session/meta", { params: { id } });
 };
 
-// 获取会话的子会话（子 Agent）列表。
+// 获取会话的子会话（子 Agent）轻量摘要列表。
 //
-// 独立于会话详情的轻量接口：子 Agent 的运行状态变化频繁，子 Agent 面板按需拉取；
-// 标题生成等内部子会话不会出现在结果中。
+// 独立于会话详情的轻量接口，标题生成等内部子会话不会出现在结果中。
+// 会话结果面板的「子智能体」分区已复用 /agent/conversation/page（parent_session_id 过滤），
+// 这里保留给只需要静态摘要（ID / 标题 / 模型 / 时间）的调用方。
 export const listAgentSessionChildrenApi = (id: string) => {
   return http.get<AgentSessionChildItem[]>("/agent/session/children", { params: { id } });
 };
@@ -512,7 +517,7 @@ export const unsubscribeAgentSessionApi = (sessionId: string) => {
 // analysis 对应 create_analysis_workflow / update_analysis_workflow 创建或修改的分析运行；
 // project_report 对应 create_report / update_report 创建或修改的项目报告；
 // plan 对应 create_plan / update_plan 创建或修改的 agent 计划；
-// agent 对应 agent 工具在本会话派生的子 Agent 会话（/agent/session/children 返回列表）。
+// agent 对应 agent 工具在本会话派生的子 Agent 会话（会话列表接口按 parent_session_id 过滤返回）。
 export type AgentSessionResourceType =
   | "script"
   | "workflow"

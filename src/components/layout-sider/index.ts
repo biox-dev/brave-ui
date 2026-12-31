@@ -44,9 +44,6 @@ const viewLoaders = {
     containerTemplateStack: () => import("./container-template/container-template-stack"),
     // VS Code 风格纵向堆叠：上面是智能体会话列表，下面是项目文件。
     agentSessionStack: () => import("./agent-session-stack/agent-session-stack"),
-    // 会话结果面板的「子 Agent」分区：展示本会话派生的子 Agent（agent 工具创建的子会话），
-    // 点击条目在会话页右侧工作区打开嵌入版聊天标签。
-    agentChildSessionList: () => import("./agent-session/agent-child-session-list"),
 };
 
 declare module "@/core/component-registry/registry-types" {

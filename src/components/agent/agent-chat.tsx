@@ -176,7 +176,8 @@ interface AgentChatProps {
    */
   onConversationChange?: (conversationId?: string) => void;
   /**
-   * 嵌入模式：子 Agent 会话在右侧工作区标签里的展示形态（见 agent-child-session-list）。
+   * 嵌入模式：子 Agent 会话在右侧工作区标签里的展示形态
+   * （见 layout-sider/agent-session/agent-session-list 的子智能体分区）。
    *
    * 与主会话复用同一套消息渲染 / 实时流 / 订阅逻辑，仅裁剪会话级操作：
    *   - 不注册全局 "agent-chat" 组件（该 id 归主会话实例所有）；

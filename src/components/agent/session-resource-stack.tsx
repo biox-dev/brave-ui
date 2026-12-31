@@ -35,12 +35,14 @@ const EMPTY_RESOURCE_TYPES: AgentSessionResourceType[] = [];
  *
  * 这些面板本身就是 layout-sider 里的项目级列表；会话面板只负责按
  * `Session.Resources` 决定展示哪些分区，并把 `sessionId` 传给面板做筛选。
+ * 其中 agent（子智能体）直接复用会话列表组件（agentSessionList）：传入 sessionId
+ * 后它只展示该会话派生的子会话（parent_session_id 过滤）。
  */
 const SECTIONS: {
   resourceType: AgentSessionResourceType;
   view: string;
 }[] = [
-  { resourceType: 'agent', view: 'agentChildSessionList' },
+  { resourceType: 'agent', view: 'agentSessionList' },
   { resourceType: 'plan', view: 'planTable' },
   { resourceType: 'script', view: 'scriptPage' },
   { resourceType: 'workflow', view: 'workflowPage' },
