@@ -26,6 +26,7 @@ import { useStoreRender } from "@/context/render/RenderProvider"
 import ViewResolver from "@/core/ui-renderer/ViewResolver"
 import { invoke } from "@/core/ui-system/invokeV2"
 import { http } from "@/api/client/http"
+import AskAgentButton from "@/components/layout-sider/common/ask-agent-button"
 import GitStateActions from "../components-relation/components/git-state-actions"
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from "@/components/edit-params/params-panel"
 import PanelLayout from "@/components/common/panel-layout"
@@ -382,6 +383,12 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
 
     const zh = locale !== "en_US"
     const activeWorkflowId = component?.id ?? workflow?.id
+    // 把当前工作流作为 @workflow:<id> 引用 chip 插进 Agent 输入框（面板未打开时自动切过去）。
+    // Agent 侧用 get_workflow 查看元数据 / DAG 定义（含工作流级 inputs）。
+    // 优先用详情接口返回的 id，详情未加载完时回退到路由传入的 workflow_id（需先解码）。
+    const agentRefWorkflowId =
+        String(component?.id ?? "").trim() ||
+        (workflow_id ? decodeURIComponent(String(workflow_id)) : "")
     // 工作流结构（上）与分析记录（下）合并为同一页；
     // 旧的 workflowVisCard 视图值也归入概览，避免历史跳转落空。
     const isOverviewView = view === "analysisPage" || view === "workflowVisCard"
@@ -448,11 +455,6 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                             {component?.relation_type ? (
                                 <Tag color="purple" style={{ marginInlineEnd: 0 }}>{component.relation_type}</Tag>
                             ) : null}
-                            <GitStateActions
-                                entity="workflow"
-                                item={component}
-                                onReload={loadData}
-                            />
                         </>
                     ) : (
                         <span className="workflow-panel-title">{zh ? "工作流" : "Workflow"}</span>
@@ -461,6 +463,29 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                 extra={
                     component ? (
                         <>
+                            {/* 把当前工作流作为 @workflow:<id> 引用插进 Agent 输入框，
+                                样式（位置 / 尺寸 / Tooltip）与 script-panel 顶部对齐。 */}
+                            <Tooltip
+                                title={
+                                    agentRefWorkflowId
+                                        ? `Ask Agent about workflow ${agentRefWorkflowId}`
+                                        : (zh ? "工作流尚未加载" : "Workflow is not loaded yet")
+                                }
+                            >
+                                {/* Tooltip 需要可挂事件的子节点，禁用态的 Button 需要外面包一层 span。 */}
+                                <span>
+                                    <AskAgentButton
+                                        kind="workflow"
+                                        id={agentRefWorkflowId}
+                                        label={
+                                            component?.name ||
+                                            component?.workflow_path ||
+                                            `Workflow-${agentRefWorkflowId}`
+                                        }
+                                    />
+                                </span>
+                            </Tooltip>
+
                             {/* 参数面板开关：编辑当前工作流时页面只声明 target，
                                 面板在右侧停靠，不再依赖全局 sideView / rightPanelCollapsed。 */}
                             <Tooltip
@@ -480,6 +505,13 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                                     {zh ? "参数" : "Parameters"}
                                 </Button>
                             </Tooltip>
+                            {/* Git 状态与主操作并列（与 script-panel 标题行顺序一致）：
+                                放在 extra，避免长工作流名把标签挤掉。 */}
+                            <GitStateActions
+                                entity="workflow"
+                                item={component}
+                                onReload={loadData}
+                            />
                             {component?.description ? (
                                 <Tooltip title={zh ? "查看说明" : "View description"}>
                                     <Button

@@ -1,13 +1,13 @@
 import { Button, Empty, Popconfirm, Segmented, Skeleton, Spin, Tag, Tooltip } from "antd"
-import { ControlOutlined, DeleteOutlined, FileTextOutlined, ReloadOutlined, RobotOutlined } from "@ant-design/icons"
+import { ControlOutlined, DeleteOutlined, FileTextOutlined, ReloadOutlined } from "@ant-design/icons"
 import { FC, useCallback, useEffect, useState } from "react"
 import { useParams } from "react-router"
 import { useModal } from "@/hooks/useModal"
 import { useGlobalMessage } from "@/hooks/useGlobalMessage"
-import { useInsertAgentRef } from "@/hooks/useInsertAgentRef"
 import { useStoreRender } from "@/context/render/RenderProvider"
 import ViewResolver from "@/core/ui-renderer/ViewResolver"
 import Markdown from "@/components/markdown"
+import AskAgentButton from "@/components/layout-sider/common/ask-agent-button"
 import GitStateActions from "../components-relation/components/git-state-actions"
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from "@/components/edit-params/params-panel"
 import PanelLayout from "@/components/common/panel-layout"
@@ -100,7 +100,6 @@ const ScriptPanel: FC<ScriptPanelProps> = ({ component_type, script_id: scriptId
 
     // 把当前脚本作为 @script:<id> 引用 chip 插进 Agent 输入框（面板未打开时自动切过去）。
     // Agent 侧用 get_script 调研：脚本名称 / 描述 / 容器模板 / 脚本文件与 io_schema 路径。
-    const insertAgentRef = useInsertAgentRef()
     // 优先用详情接口返回的脚本 id，详情未加载完时回退到路由传入的 script_id（需先解码）。
     const agentRefScriptId =
         String(script?.id ?? "").trim() ||
@@ -164,24 +163,18 @@ const ScriptPanel: FC<ScriptPanelProps> = ({ component_type, script_id: scriptId
                                                 : (zh ? "脚本尚未加载" : "Script is not loaded yet")
                                         }
                                     >
-                                        <Button
-                                            size="small"
-                                            icon={<RobotOutlined />}
-                                            disabled={!agentRefScriptId}
-                                            onClick={() => {
-                                                const ok = insertAgentRef("script", agentRefScriptId, {
-                                                    label:
-                                                        script?.name ||
-                                                        script?.script_path ||
-                                                        `Script-${agentRefScriptId}`,
-                                                })
-                                                if (ok) {
-                                                    message.success(zh ? "已插入 Agent 引用" : "Reference added to Agent input")
+                                        {/* Tooltip 需要可挂事件的子节点，禁用态的 Button 需要外面包一层 span。 */}
+                                        <span>
+                                            <AskAgentButton
+                                                kind="script"
+                                                id={agentRefScriptId}
+                                                label={
+                                                    script?.name ||
+                                                    script?.script_path ||
+                                                    `Script-${agentRefScriptId}`
                                                 }
-                                            }}
-                                        >
-                                            Ask Agent
-                                        </Button>
+                                            />
+                                        </span>
                                     </Tooltip>
                                     {/* 参数面板开关：页面显式声明编辑目标（当前脚本），
                                         面板在右侧停靠，不再依赖全局 sideView 状态。 */}
