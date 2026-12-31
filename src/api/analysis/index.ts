@@ -84,6 +84,24 @@ export const deleteAnalysisNodeApi = (analysisNodeId: string) => {
 	return http.post<{ message: string }>(`/analysis/node/delete/${encodeURIComponent(analysisNodeId)}`);
 };
 
+/** 导出节点输出并打包 zip 可能涉及大目录拷贝与压缩，单独放宽该请求的超时时间。 */
+const ANALYSIS_NODE_EXPORT_TIMEOUT = 30 * 60 * 1000;
+
+/**
+ * 把一组分析节点的 OutputDirectory 内容拷贝到第一个节点所属脚本目录下，
+ * 再打包成 zip 以附件形式下载。
+ */
+export const exportAnalysisNodesZipApi = (analysisNodeIds: string[]) => {
+        return http.post<Blob>(
+                "/analysis/node/export-zip",
+                { analysis_node_ids: analysisNodeIds },
+                {
+                        responseType: "blob",
+                        timeout: ANALYSIS_NODE_EXPORT_TIMEOUT,
+                }
+        );
+};
+
 export interface AnalysisNodeFingerprintResponse {
 	analysis_node_id: string;
 	db_script_md5: string;

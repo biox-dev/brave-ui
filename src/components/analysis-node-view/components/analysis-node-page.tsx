@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, App, Button, Card, Flex, Input, Popconfirm, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, ReloadOutlined, PlayCircleOutlined } from "@ant-design/icons";
+import { DeleteOutlined, DownloadOutlined, ReloadOutlined, PlayCircleOutlined } from "@ant-design/icons";
 import { useAnalysisNodePageQuery } from "@/hooks/usePaginationV2";
 import type { AnalysisNodeItem } from "@/api/analysis";
-import { deleteAnalysisNodeApi } from "@/api/analysis";
+import { deleteAnalysisNodeApi, exportAnalysisNodesZipApi } from "@/api/analysis";
 import { useStoreRender } from "@/context/render/RenderProvider";
 import AnalysisNodeDetails from "./analysis-nodes-report/analysis-node-details";
 import { useComponentStore } from "@/event-bus/stores/components";
@@ -58,6 +58,21 @@ const statusColor = (status?: string) => {
 	return "default";
 };
 
+/** 从 Content-Disposition 中解析下载文件名（兼容 filename* 与 filename）。 */
+const parseContentDispositionFilename = (disposition?: string): string | undefined => {
+	if (!disposition) return undefined;
+	const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+	if (utf8Match?.[1]) {
+		try {
+			return decodeURIComponent(utf8Match[1]);
+		} catch {
+			// ignore malformed encoding and fall back to plain filename
+		}
+	}
+	const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+	return plainMatch?.[1];
+};
+
 
 /** 事件驱动刷新的合并窗口：短时间内连续收到多个节点事件只请求一次。 */
 const EVENT_REFRESH_DEBOUNCE_MS = 300;
@@ -77,11 +92,14 @@ const AnalysisNodePage = ({
 	// 跨页多选：运行目标保存在组件状态里，翻页后仍然保留（data 只包含当前页数据）。
 	const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
 	const [runningSelected, setRunningSelected] = useState(false);
+	const [exportingZip, setExportingZip] = useState(false);
 	// 搜索输入框内容（未提交）与已提交到后端的 keyword 分开，回车/点击搜索才请求。
 	const [keywordInput, setKeywordInput] = useState("");
 	// 事件触发的静默刷新：进行中时不展示表格 loading / 刷新按钮转圈。
 	const [silentRefreshing, setSilentRefreshing] = useState(false);
 	const selectable = Boolean(onOk || onCancel);
+	// 导出目标：多选模式下取勾选的节点；弹窗单选模式下取当前选中的节点。
+	const exportNodeIds = selectable ? (selectedId ? [selectedId] : []) : selectedRunIds;
 	const { setAnalysisNodeId, analysisNodeId } = useStoreRender()
 	const message = useGlobalMessage()
 	const { locale } = useI18n();
@@ -279,6 +297,39 @@ const AnalysisNodePage = ({
 		}
 	};
 
+	const handleExportZip = async () => {
+		if (exportNodeIds.length === 0) {
+			message.warning("Please select at least one analysis node to export");
+			return;
+		}
+		setExportingZip(true);
+		try {
+			const response = await exportAnalysisNodesZipApi(exportNodeIds);
+			const blob =
+				response.data instanceof Blob
+					? response.data
+					: new Blob([response.data as unknown as BlobPart], { type: "application/zip" });
+			const disposition = (response.headers as unknown as Record<string, string | undefined>)?.[
+				"content-disposition"
+			];
+			const filename =
+				parseContentDispositionFilename(disposition) || `analysis-nodes-export-${Date.now()}.zip`;
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = filename;
+			document.body.appendChild(link);
+			link.click();
+			document.body.removeChild(link);
+			URL.revokeObjectURL(url);
+			message.success("Analysis nodes exported");
+		} catch {
+			// 错误提示已由 http 响应拦截器统一弹出
+		} finally {
+			setExportingZip(false);
+		}
+	};
+
 	useEffect(() => {
 		setQuery({
 			script_id: normalizeText(script_id),
@@ -442,6 +493,16 @@ const AnalysisNodePage = ({
 							</Button>
 						) : null}
 
+						<Button
+							size="small"
+							icon={<DownloadOutlined />}
+							onClick={handleExportZip}
+							loading={exportingZip}
+							disabled={exportNodeIds.length === 0 || exportingZip}
+							title={exportNodeIds.length === 0 ? "Select at least one analysis node to export" : undefined}
+						>
+							Export Zip{exportNodeIds.length > 0 ? ` (${exportNodeIds.length})` : ""}
+						</Button>
 						<Button
 							size="small"
 							icon={<PlayCircleOutlined />}
