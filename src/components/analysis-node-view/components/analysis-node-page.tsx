@@ -410,7 +410,7 @@ const AnalysisNodePage = ({
 				title={
 					<Flex align="center" gap={8} wrap="nowrap">
 						<span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>
-							{title || "Analysis Node List By Active Project"}
+							{title || "Analysis Node List"}
 						</span>
 						<Input.Search
 							allowClear
@@ -458,7 +458,7 @@ const AnalysisNodePage = ({
 							onClick={() => refetch()}
 							loading={showFetching}
 						>
-							Refresh
+							
 						</Button>
 					</Space>
 				}
@@ -468,7 +468,7 @@ const AnalysisNodePage = ({
 					<Alert type="error" showIcon message="Failed to load analysis nodes" style={{ marginBottom: 12 }} />
 				) : null}
 
-				{script_id ? (
+				{onClearScriptFilter && script_id ? (
 					<div style={{ marginBottom: 8 }}>
 						<Tag
 							color="blue"
