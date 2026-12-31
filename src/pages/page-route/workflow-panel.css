@@ -28,28 +28,18 @@
   text-align: left;
 }
 
-/* Open-analysis tabs strip：上面一条线由 PanelLayout 标题栏提供，这里只留底部一条。 */
-.workflow-panel-tabs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--sharp-divider, #eceff4);
+/* 视图切换条：样式统一由 @/components/common/panel-view-tabs 提供。 */
+
+/* 工作流描述：与 script-panel-description 保持一致。 */
+.workflow-panel-description {
+  padding: 12px 16px;
   background: var(--sharp-panel-muted, #f8fafc);
+  color: var(--sharp-text-soft, rgba(0, 0, 0, 0.65));
+  font-size: 13px;
 }
 
-.workflow-panel-analysis-tag {
-  cursor: pointer;
-  margin-inline-end: 0;
-  border-radius: 0;
-  user-select: none;
-}
-
-.workflow-panel-analysis-tag.is-active {
-  color: #722ed1;
-  border-color: #722ed1;
-  background: color-mix(in srgb, #722ed1 10%, transparent);
+.workflow-panel-description > *:last-child {
+  margin-bottom: 0;
 }
 
 .workflow-panel-body {

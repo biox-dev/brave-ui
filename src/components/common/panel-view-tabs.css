@@ -1,0 +1,16 @@
+/* 面板视图切换条（script-panel / workflow-panel 共用）：独占一行，简约线框风格。
+   上面一条线由 PanelLayout 标题栏提供，这里只留底部一条分割线。 */
+
+.panel-view-tabs {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--sharp-divider, #eceff4);
+  background: var(--sharp-panel-bg, #ffffff);
+}
+
+/* 选项过多时整条横向滚动，不换行挤压布局。 */
+.panel-view-tabs .ant-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}

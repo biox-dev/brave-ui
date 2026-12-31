@@ -256,7 +256,9 @@ if (appType == "index") {
         //     element: <WorkflowPanel />
         // },
         {
-            path: "/c/tools/:workflow_id",
+            // 第三个可选段是「视图段」：/c/tools/:workflow_id/:view?
+            // Segmented 上的 概览 / README / 编辑 / 发布 写在 URL 里，刷新与标签页切换都能恢复。
+            path: "/c/tools/:workflow_id/:view?",
             element: <WorkflowPanel />
         },
         // , {

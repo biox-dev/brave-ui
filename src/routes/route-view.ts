@@ -51,6 +51,16 @@ export const SCRIPT_PANEL_VIEWS = [
 
 export type ScriptPanelView = (typeof SCRIPT_PANEL_VIEWS)[number];
 
+/** 工作流面板（/c/tools/:workflow_id）顶部 Segmented 切换的视图。 */
+export const WORKFLOW_PANEL_VIEWS = [
+    "analysisPage",
+    "workflowReadme",
+    "createOrUpdateWorkflow",
+    "PublishToolsV2",
+] as const;
+
+export type WorkflowPanelView = (typeof WORKFLOW_PANEL_VIEWS)[number];
+
 /**
  * 已接入「视图段」的路由表：key 是路由前缀，可以多段（按最长前缀匹配，
  * 所以 `/c/scripts` 不会把同级的 `/c/tools`、`/c/file` 一起拽进来）。
@@ -63,6 +73,10 @@ export const ROUTE_VIEWS: Record<string, RouteViewConfig> = {
     "/c/scripts": {
         views: SCRIPT_PANEL_VIEWS,
         defaultView: "analysisNodePage",
+    },
+    "/c/tools": {
+        views: WORKFLOW_PANEL_VIEWS,
+        defaultView: "analysisPage",
     },
 };
 

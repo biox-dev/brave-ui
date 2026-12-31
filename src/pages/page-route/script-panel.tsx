@@ -1,4 +1,4 @@
-import { Button, Empty, Popconfirm, Segmented, Skeleton, Spin, Tag, Tooltip } from "antd"
+import { Button, Empty, Popconfirm, Skeleton, Spin, Tag, Tooltip } from "antd"
 import { ControlOutlined, DeleteOutlined, FileTextOutlined, ReloadOutlined } from "@ant-design/icons"
 import { FC, useCallback, useEffect, useState } from "react"
 import { useParams } from "react-router"
@@ -11,6 +11,7 @@ import AskAgentButton from "@/components/layout-sider/common/ask-agent-button"
 import GitStateActions from "../components-relation/components/git-state-actions"
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from "@/components/edit-params/params-panel"
 import PanelLayout from "@/components/common/panel-layout"
+import PanelViewTabs from "@/components/common/panel-view-tabs"
 import { useI18n } from "@/hooks/useI18n"
 import { useRouteView } from "@/hooks/useRouteView"
 import type { ScriptPanelView } from "@/routes/route-view"
@@ -219,16 +220,14 @@ const ScriptPanel: FC<ScriptPanelProps> = ({ component_type, script_id: scriptId
                 <Spin spinning={loading}>
                     {script ? (
                         <>
-                            {/* 视图切换单独占一行：脚本标题长度不可控，和 Segmented 同排时
+                            {/* 视图切换单独占一行：脚本标题长度不可控，和切换条同排时
                                 要么标签被挤换行、要么整块被压到下面，视觉上很不稳定。 */}
-                            <nav className="script-panel-tabs" aria-label={zh ? "脚本视图" : "Script views"}>
-                                <Segmented
-                                    size="small"
-                                    value={view}
-                                    options={views}
-                                    onChange={(value) => setView(value as ScriptViewKey)}
-                                />
-                            </nav>
+                            <PanelViewTabs
+                                ariaLabel={zh ? "脚本视图" : "Script views"}
+                                value={view}
+                                options={views}
+                                onChange={setView}
+                            />
 
                             {script.description ? (
                                 <div className="script-panel-description">

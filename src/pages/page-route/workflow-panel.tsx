@@ -1,4 +1,4 @@
-import { Button, message, Empty, Flex, Modal, Popconfirm, Skeleton, Switch, Tag, Tooltip, Spin, Space, Segmented } from "antd"
+import { Button, message, Empty, Flex, Modal, Popconfirm, Skeleton, Switch, Tag, Tooltip, Spin, Space } from "antd"
 import { FC, useEffect, useMemo, useRef, useState } from "react"
 
 import axios from "axios"
@@ -20,17 +20,20 @@ import FormProject from "@/components/form-project"
 import { useSelector } from "react-redux"
 import { useGlobalMessage } from "@/hooks/useGlobalMessage"
 import { useStickyTop } from "@/hooks/useStickyTop"
-import { ApartmentOutlined, ControlOutlined, DeleteOutlined, QuestionCircleOutlined, RedoOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, ControlOutlined, DeleteOutlined, RedoOutlined } from '@ant-design/icons'
 import { useComponentStore } from "@/event-bus/stores/components"
 import { useStoreRender } from "@/context/render/RenderProvider"
 import ViewResolver from "@/core/ui-renderer/ViewResolver"
-import { invoke } from "@/core/ui-system/invokeV2"
+import Markdown from "@/components/markdown"
 import { http } from "@/api/client/http"
 import AskAgentButton from "@/components/layout-sider/common/ask-agent-button"
 import GitStateActions from "../components-relation/components/git-state-actions"
 import { ParamsEdit, ParamsPanelDock, ParamsPanelLayout } from "@/components/edit-params/params-panel"
 import PanelLayout from "@/components/common/panel-layout"
+import PanelViewTabs from "@/components/common/panel-view-tabs"
 import { useI18n } from "@/hooks/useI18n"
+import { useRouteView } from "@/hooks/useRouteView"
+import type { WorkflowPanelView } from "@/routes/route-view"
 import "./workflow-panel.css"
 
 /**
@@ -40,13 +43,22 @@ import "./workflow-panel.css"
  */
 type WorkflowPanelProps = { workflow_id?: string }
 
+/**
+ * 视图名同时是路由的「视图段」（/c/tools/:workflow_id/:view?），白名单登记在
+ * @/routes/route-view 的 ROUTE_VIEWS；布局层用同一份配置把视图段从标签页身份里去掉。
+ */
+type WorkflowViewKey = WorkflowPanelView
+
+/** Default view; the tab list is static so this is always a valid value. */
+const DEFAULT_VIEW: WorkflowViewKey = "analysisPage"
+
 const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
 
     // const location = useLocation()
     // const queryParams = new URLSearchParams(location.search);
     // const key = queryParams.get("key");
     // debugger
-    const { openAnalysis, analysisId, setAnalysisId, clear, toolsPanelView, setRelation, setToolsPanelView, closeAnalysis, workflow, setWorkflow } = useStoreRender()
+    const { clear, toolsPanelView, setRelation, setToolsPanelView, workflow, setWorkflow } = useStoreRender()
 
     // const { setSideView, sideView, sideOptions, setSideOptions, setLeftPaneContent, clearLeftPane } = useSideViewContext();
     const { locale } = useI18n();
@@ -97,7 +109,10 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
 
     const [menus, setMenus] = useState<any[]>([])
     // const [menuKey, setMenuKey] = useState<string | null>(key)
-    const [view, setView] = useState<string>("analysisPage")
+    // 当前视图由路由视图段决定（/c/tools/:workflow_id/:view?）：刷新、前进后退、切标签页都能恢复；
+    // 切换到另一个工作流时地址里不带视图段，会自动回到默认视图。
+    // 路由不是 /c/tools/:id（例如作为标签视图渲染在别的页面）时 hook 自动退化为本地状态。
+    const [view, setView] = useRouteView<WorkflowViewKey>({ defaultView: DEFAULT_VIEW })
     const [openKeys, setOpenKeys] = useState<string[]>([]);
 
     const [componentMap, setComponentMap] = useState<any>({})
@@ -245,7 +260,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
             messageApi.error(`${error.response.data.detail}`)
         }
     }
-   
+
     const operatePipeline = {
         deletePipelineRelation: deletePipelineRelation,
         openModal: openModal,
@@ -265,7 +280,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
     // };
 
     useEffect(() => {
-      
+
         loadData()
     }, [workflow_id])
 
@@ -320,7 +335,7 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
     //     //         }}></WorkflowPage>
     //     //     </Card>
     //     // )
-        
+
     //     return () => {
     //         setSideOptions([])
     //         setSideView("llm-card")
@@ -390,31 +405,27 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
         String(component?.id ?? "").trim() ||
         (workflow_id ? decodeURIComponent(String(workflow_id)) : "")
     // 工作流结构（上）与分析记录（下）合并为同一页；
-    // 旧的 workflowVisCard 视图值也归入概览，避免历史跳转落空。
-    const isOverviewView = view === "analysisPage" || view === "workflowVisCard"
+    // 旧的 workflowVisCard 视图值不在白名单里，useRouteView 会退化成默认视图，
+    // 因此历史跳转同样落到概览页，不会出现空白。
+    const isOverviewView = view === "analysisPage"
 
-    const views = [
+    // Static tab list, mirroring script-panel: every workflow shows the same tabs.
+    const views: { label: string; value: WorkflowViewKey }[] = [
         { label: zh ? "概览" : "Overview", value: "analysisPage" },
         // { label: zh ? "输出" : "Output", value: "outputFileComponent" },
-        { label: "README", value: "workflowReadme" },
         { label: zh ? "编辑" : "Edit", value: "createOrUpdateWorkflow" },
+
+        { label: "README", value: "workflowReadme" },
         { label: zh ? "发布" : "Publish", value: "PublishToolsV2" },
     ]
 
     // Selecting "Edit" carries the relation_type that create/update view expects
     // (edit mode reloads it from the record; this only matters when creating).
-    const handleViewChange = (next: any) => {
+    const handleViewChange = (next: WorkflowViewKey) => {
         if (next === "createOrUpdateWorkflow") {
             setParams({ relation_type })
         }
         setView(next)
-    }
-
-    const openDescription = () => {
-        invoke.markdown.open(
-            { introduction: component?.description },
-            { title: `Description - ${component?.name}`, footer: null, width: "60%" },
-        )
     }
 
     const handleDelete = async () => {
@@ -443,179 +454,154 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
             </ParamsPanelDock>
         }
     >
-            <PanelLayout
-                className="workflow-panel page-flat"
-                title={
-                    component ? (
-                        <>
-                            <ApartmentOutlined className="workflow-panel-icon" />
-                            <Tooltip title={component?.workflow_path || component?.name}>
-                                <span className="workflow-panel-title">{component?.name || component?.id}</span>
-                            </Tooltip>
-                            {component?.relation_type ? (
-                                <Tag color="purple" style={{ marginInlineEnd: 0 }}>{component.relation_type}</Tag>
-                            ) : null}
-                        </>
-                    ) : (
-                        <span className="workflow-panel-title">{zh ? "工作流" : "Workflow"}</span>
-                    )
-                }
-                extra={
-                    component ? (
-                        <>
-                            {/* 把当前工作流作为 @workflow:<id> 引用插进 Agent 输入框，
+        <PanelLayout
+            className="workflow-panel page-flat"
+            title={
+                component ? (
+                    <>
+                        <ApartmentOutlined className="workflow-panel-icon" />
+                        <Tooltip title={component?.workflow_path || component?.name}>
+                            <span className="workflow-panel-title">{component?.name || component?.id}</span>
+                        </Tooltip>
+                        {component?.relation_type ? (
+                            <Tag color="purple" style={{ marginInlineEnd: 0 }}>{component.relation_type}</Tag>
+                        ) : null}
+                    </>
+                ) : (
+                    <span className="workflow-panel-title">{zh ? "工作流" : "Workflow"}</span>
+                )
+            }
+            extra={
+                component ? (
+                    <>
+                        {/* 把当前工作流作为 @workflow:<id> 引用插进 Agent 输入框，
                                 样式（位置 / 尺寸 / Tooltip）与 script-panel 顶部对齐。 */}
-                            <Tooltip
-                                title={
-                                    agentRefWorkflowId
-                                        ? `Ask Agent about workflow ${agentRefWorkflowId}`
-                                        : (zh ? "工作流尚未加载" : "Workflow is not loaded yet")
-                                }
-                            >
-                                {/* Tooltip 需要可挂事件的子节点，禁用态的 Button 需要外面包一层 span。 */}
-                                <span>
-                                    <AskAgentButton
-                                        kind="workflow"
-                                        id={agentRefWorkflowId}
-                                        label={
-                                            component?.name ||
-                                            component?.workflow_path ||
-                                            `Workflow-${agentRefWorkflowId}`
-                                        }
-                                    />
-                                </span>
-                            </Tooltip>
-
-                            {/* 参数面板开关：编辑当前工作流时页面只声明 target，
-                                面板在右侧停靠，不再依赖全局 sideView / rightPanelCollapsed。 */}
-                            <Tooltip
-                                title={
-                                    paramsOpen
-                                        ? (zh ? "关闭参数面板" : "Hide parameters panel")
-                                        : (zh ? "打开参数面板" : "Show parameters panel")
-                                }
-                            >
-                                <Button
-                                    size="small"
-                                    icon={<ControlOutlined />}
-                                    type={paramsOpen ? "primary" : "default"}
-                                    disabled={!component?.id}
-                                    onClick={() => setParamsOpen((prev) => !prev)}
-                                >
-                                    {zh ? "参数" : "Parameters"}
-                                </Button>
-                            </Tooltip>
-                            {/* Git 状态与主操作并列（与 script-panel 标题行顺序一致）：
-                                放在 extra，避免长工作流名把标签挤掉。 */}
-                            <GitStateActions
-                                entity="workflow"
-                                item={component}
-                                onReload={loadData}
-                            />
-                            {component?.description ? (
-                                <Tooltip title={zh ? "查看说明" : "View description"}>
-                                    <Button
-                                        size="small"
-                                        type="text"
-                                        icon={<QuestionCircleOutlined />}
-                                        onClick={openDescription}
-                                    />
-                                </Tooltip>
-                            ) : null}
-                            <Tooltip title={zh ? "刷新" : "Refresh"}>
-                                <Button size="small" icon={<RedoOutlined />} onClick={loadData} />
-                            </Tooltip>
-                            <Popconfirm
-                                title={zh ? "确定删除该工作流？" : "Delete this workflow?"}
-                                description={zh
-                                    ? "存在关联的分析记录时无法删除。"
-                                    : "This workflow cannot be deleted if there are associated analysis records."}
-                                onConfirm={handleDelete}
-                                okText={zh ? "删除" : "Delete"}
-                                okButtonProps={{ danger: true }}
-                            >
-                                <Tooltip title={zh ? "删除" : "Delete"}>
-                                    <Button size="small" danger icon={<DeleteOutlined />} />
-                                </Tooltip>
-                            </Popconfirm>
-                        </>
-                    ) : null
-                }
-            >
-                <Spin spinning={loading}>
-                    {component ? (
-                        <>
-                            {/* 视图切换 + 已打开分析放在内容区顶部同一行：
-                                标题栏保持固定高度，标签再多也不会把标题栏撑高。 */}
-                            <div className="workflow-panel-tabs">
-                                <Segmented
-                                    size="small"
-                                    value={isOverviewView ? "analysisPage" : view}
-                                    options={views}
-                                    onChange={handleViewChange}
+                        <Tooltip
+                            title={
+                                agentRefWorkflowId
+                                    ? `Ask Agent about workflow ${agentRefWorkflowId}`
+                                    : (zh ? "工作流尚未加载" : "Workflow is not loaded yet")
+                            }
+                        >
+                            {/* Tooltip 需要可挂事件的子节点，禁用态的 Button 需要外面包一层 span。 */}
+                            <span>
+                                <AskAgentButton
+                                    kind="workflow"
+                                    id={agentRefWorkflowId}
+                                    label={
+                                        component?.name ||
+                                        component?.workflow_path ||
+                                        `Workflow-${agentRefWorkflowId}`
+                                    }
                                 />
-                                {openAnalysis?.map((item: any) => (
-                                <Tag
-                                    key={item.analysis_id}
-                                    className={`workflow-panel-analysis-tag${item.analysis_id === analysisId ? " is-active" : ""}`}
-                                    closable
-                                    onClose={(event) => {
-                                        event.preventDefault()
-                                        closeAnalysis(item.analysis_id)
-                                        setView("analysisPage")
-                                    }}
-                                    onClick={() => {
-                                        setAnalysisId(item.analysis_id)
-                                        setView("analysisPage")
-                                    }}
-                                >
-                                    {item.analysis_name || (zh ? "分析" : "Analysis")}
-                                </Tag>
-                                ))}
-                            </div>
+                            </span>
+                        </Tooltip>
 
-                            <div className="workflow-panel-body">
-                                {isOverviewView ? (
-                                    // 工作流结构在上、分析记录在下，合并为同一页。
-                                    <div className="workflow-overview">
-                                        <ViewResolver
-                                            key={`workflow-structure-${activeWorkflowId}`}
-                                            type={"workflow"}
-                                            view={"workflowVisCard"}
-                                            ref={leftRef}
-                                            workflow_id={activeWorkflowId}
-                                            {...parsms}
-                                        />
-                                        <ViewResolver
-                                            key={`workflow-analysis-${activeWorkflowId}`}
-                                            view={"analysisPage"}
-                                            workflow_id={activeWorkflowId}
-                                            title={zh ? "分析记录" : "Analysis Runs"}
-                                        />
-                                    </div>
-                                ) : (
+                        {/* 参数面板开关：编辑当前工作流时页面只声明 target，
+                                面板在右侧停靠，不再依赖全局 sideView / rightPanelCollapsed。 */}
+                        <Tooltip
+                            title={
+                                paramsOpen
+                                    ? (zh ? "关闭参数面板" : "Hide parameters panel")
+                                    : (zh ? "打开参数面板" : "Show parameters panel")
+                            }
+                        >
+                            <Button
+                                size="small"
+                                icon={<ControlOutlined />}
+                                type={paramsOpen ? "primary" : "default"}
+                                disabled={!component?.id}
+                                onClick={() => setParamsOpen((prev) => !prev)}
+                            >
+                                {zh ? "参数" : "Parameters"}
+                            </Button>
+                        </Tooltip>
+                        {/* Git 状态与主操作并列（与 script-panel 标题行顺序一致）：
+                                放在 extra，避免长工作流名把标签挤掉。 */}
+                        <GitStateActions
+                            entity="workflow"
+                            item={component}
+                            onReload={loadData}
+                        />
+                        <Tooltip title={zh ? "刷新" : "Refresh"}>
+                            <Button size="small" icon={<RedoOutlined />} onClick={loadData} />
+                        </Tooltip>
+                        <Popconfirm
+                            title={zh ? "确定删除该工作流？" : "Delete this workflow?"}
+                            description={zh
+                                ? "存在关联的分析记录时无法删除。"
+                                : "This workflow cannot be deleted if there are associated analysis records."}
+                            onConfirm={handleDelete}
+                            okText={zh ? "删除" : "Delete"}
+                            okButtonProps={{ danger: true }}
+                        >
+                            <Tooltip title={zh ? "删除" : "Delete"}>
+                                <Button size="small" danger icon={<DeleteOutlined />} />
+                            </Tooltip>
+                        </Popconfirm>
+                    </>
+                ) : null
+            }
+        >
+            <Spin spinning={loading}>
+                {component ? (
+                    <>
+                        {/* 视图切换：与 script-panel 一致，单独占一行。 */}
+                        <PanelViewTabs
+                            ariaLabel={zh ? "工作流视图" : "Workflow views"}
+                            value={isOverviewView ? "analysisPage" : view}
+                            options={views}
+                            onChange={handleViewChange}
+                        />
+
+                        {component.description ? (
+                            <div className="workflow-panel-description">
+                                <Markdown data={component.description} />
+                            </div>
+                        ) : null}
+
+                        <div className="workflow-panel-body">
+                            {isOverviewView ? (
+                                // 工作流结构在上、分析记录在下，合并为同一页。
+                                <div className="workflow-overview">
                                     <ViewResolver
+                                        key={`workflow-structure-${activeWorkflowId}`}
                                         type={"workflow"}
-                                        store={component}
-                                        setView={setView}
+                                        view={"workflowVisCard"}
                                         ref={leftRef}
-                                        store_id={component?.workflow_id}
-                                        relation_id={component?.relation_id}
                                         workflow_id={activeWorkflowId}
-                                        workflow={component}
-                                        callback={loadData}
-                                        component_id={component?.component_id}
-                                        component={component}
-                                        operatePipeline={operatePipeline}
-                                        project={project_id}
-                                        componentLayout={componentLayout}
-                                        view={view}
                                         {...parsms}
                                     />
-                                )}
-                            </div>
-                        </>
-                    ) : (
+                                    <ViewResolver
+                                        key={`workflow-analysis-${activeWorkflowId}`}
+                                        view={"analysisPage"}
+                                        workflow_id={activeWorkflowId}
+                                        title={zh ? "分析记录" : "Analysis Runs"}
+                                    />
+                                </div>
+                            ) : (
+                                <ViewResolver
+                                    type={"workflow"}
+                                    store={component}
+                                    setView={setView}
+                                    ref={leftRef}
+                                    store_id={component?.workflow_id}
+                                    relation_id={component?.relation_id}
+                                    workflow_id={activeWorkflowId}
+                                    workflow={component}
+                                    callback={loadData}
+                                    component_id={component?.component_id}
+                                    component={component}
+                                    operatePipeline={operatePipeline}
+                                    project={project_id}
+                                    componentLayout={componentLayout}
+                                    view={view}
+                                    {...parsms}
+                                />
+                            )}
+                        </div>
+                    </>
+                ) : (
                     <div className="workflow-panel-placeholder">
                         {loading ? (
                             <Skeleton active />
@@ -627,8 +613,8 @@ const Pipeline: FC<WorkflowPanelProps> = ({ workflow_id: workflowIdProp }) => {
                         )}
                     </div>
                 )}
-                </Spin>
-            </PanelLayout>
+            </Spin>
+        </PanelLayout>
 
         {contextHolder}
 
