@@ -1,5 +1,6 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Empty, Flex, Popconfirm, Spin, Tooltip } from 'antd';
+import { Button, Empty, Flex, Popconfirm, Spin, Table, Tooltip } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
   CommentOutlined,
   DeleteOutlined,
@@ -395,6 +396,78 @@ const AgentSessionList: FC<AgentSessionListProps> = ({
     return user || time;
   };
 
+  // 当前选中行：子智能体模式取右侧工作区激活标签，项目级模式取路由会话 ID。
+  const selectedId = isChildMode ? activeChildId : activeSessionId;
+
+  // 行结构与 analysis-list / analysis-result-list 等资源面板保持同一套标记：
+  // project-report-item（图标 + 标题 + 元信息）+ project-report-item-actions（悬停 /
+  // 选中行显示的动作），选中行用 project-report-row-selected，由 .project-report-panel
+  // 主题统一渲染（选中背景 + 左侧 2px 高亮条）。
+  const columns: ColumnsType<AgentConversationItem> = [
+    {
+      title: labels.title,
+      dataIndex: 'title',
+      key: 'title',
+      ellipsis: { showTitle: false },
+      render: (_: unknown, item) => {
+        const title = itemTitle(item);
+        const meta = metaText(item) || labels.unknownUser;
+        const running = isSessionRunning(item);
+        const waiting = running && taskStatusOf(item) === 'waiting_permission';
+        return (
+          <div className="project-report-item">
+            <CommentOutlined className="project-report-item-icon" />
+            <div className="project-report-item-text">
+              <span className="project-report-item-title" title={title}>
+                {title}
+              </span>
+              <span className="project-report-item-meta" title={meta}>
+                <UserOutlined className="agent-session-item-meta-user" />
+                {meta}
+              </span>
+            </div>
+            {running && (
+              <span
+                className={`agent-session-item-dot${waiting ? ' is-waiting' : ''}`}
+                aria-hidden
+              />
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 44,
+      align: 'right',
+      render: (_: unknown, item) => (
+        <span
+          className="project-report-item-actions"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Popconfirm
+            title={labels.deleteConfirm}
+            okText={labels.deleteOk}
+            cancelText={labels.deleteCancel}
+            okButtonProps={{ danger: true }}
+            placement="left"
+            onConfirm={() => handleDelete(item)}
+          >
+            <Button
+              type="text"
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label={labels.delete}
+              loading={deletingId === item.id}
+            />
+          </Popconfirm>
+        </span>
+      ),
+    },
+  ];
+
   return (
     <SiderPanelLayout
       className="agent-session-list"
@@ -449,62 +522,20 @@ const AgentSessionList: FC<AgentSessionListProps> = ({
         />
       ) : (
         <>
-          {items.map((item) => {
-            const isActive = isChildMode
-              ? item.id === activeChildId
-              : item.id === activeSessionId;
-            const meta = metaText(item);
-            const username = item.username?.trim();
-            const running = isSessionRunning(item);
-            const waiting = running && taskStatusOf(item) === 'waiting_permission';
-            const title = itemTitle(item);
-            return (
-              <div key={item.id} className="agent-session-row">
-                <button
-                  type="button"
-                  className={`agent-session-item${isActive ? ' is-active' : ''}`}
-                  title={`${title}${username ? ` · ${username}` : ''}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => handleOpen(item)}
-                >
-                  <span className="agent-session-item-icon">
-                    <CommentOutlined />
-                  </span>
-                  <span className="agent-session-item-text">
-                    <span className="agent-session-item-title">{title}</span>
-                    <span className="agent-session-item-meta">
-                      <UserOutlined className="agent-session-item-meta-user" />
-                      {meta || labels.unknownUser}
-                    </span>
-                  </span>
-                  {running && (
-                    <span
-                      className={`agent-session-item-dot${waiting ? ' is-waiting' : ''}`}
-                      aria-hidden
-                    />
-                  )}
-                </button>
-                <Popconfirm
-                  title={labels.deleteConfirm}
-                  okText={labels.deleteOk}
-                  cancelText={labels.deleteCancel}
-                  okButtonProps={{ danger: true }}
-                  placement="right"
-                  onConfirm={() => handleDelete(item)}
-                >
-                  <Button
-                    className="agent-session-item-delete"
-                    type="text"
-                    size="small"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label={labels.delete}
-                    loading={deletingId === item.id}
-                  />
-                </Popconfirm>
-              </div>
-            );
-          })}
+          <Table<AgentConversationItem>
+            rowKey="id"
+            size="small"
+            columns={columns}
+            dataSource={items}
+            pagination={false}
+            showHeader={false}
+            rowClassName={(record) =>
+              record.id === selectedId ? 'project-report-row-selected' : ''
+            }
+            onRow={(record) => ({
+              onClick: () => handleOpen(record),
+            })}
+          />
           <div
             ref={isChildMode ? childList.sentinelRef : sentinelRef}
             className="agent-session-list-sentinel"

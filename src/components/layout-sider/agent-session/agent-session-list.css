@@ -33,11 +33,12 @@
   background: color-mix(in srgb, var(--sharp-panel-muted) 65%, transparent);
 }
 
+/* 与 analysis-list 的表格行保持一致：行铺满面板宽度，不再给主体加左右内边距。 */
 .agent-session-list-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 2px 6px 8px;
+  padding: 2px 0 8px;
 }
 
 .agent-session-list-sentinel {
@@ -55,68 +56,8 @@
   color: var(--sharp-text-soft);
 }
 
-/* 每行是「主按钮 + 悬浮删除按钮」的组合，删除按钮绝对定位，不参与文本流。 */
-.agent-session-row {
-  position: relative;
-}
-
-.agent-session-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  /* 右侧留出删除按钮的位置，避免标题 / 状态点被覆盖。 */
-  padding: 6px 30px 6px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.agent-session-item:hover {
-  background: color-mix(in srgb, var(--sharp-panel-muted, rgba(128, 128, 128, 0.18)) 65%, transparent);
-}
-
-.agent-session-item.is-active {
-  background: var(--project-report-selected-bg, color-mix(in srgb, #1890ff 14%, transparent));
-  box-shadow: inset 2px 0 0 0 #1890ff;
-}
-
-.agent-session-item-icon {
-  flex: 0 0 auto;
-  color: var(--sharp-text-soft);
-  font-size: 14px;
-}
-
-.agent-session-item-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.agent-session-item-title {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--sharp-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.agent-session-item-meta {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--sharp-text-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* 行内的元信息图标与运行状态点（行本体 / 选中态样式复用 indexV2.css 的
+ * .project-report-item* 与 .project-report-row-selected）。 */
 .agent-session-item-meta-user {
   margin-right: 4px;
   font-size: 10px;
@@ -124,6 +65,8 @@
 
 .agent-session-item-dot {
   flex: 0 0 auto;
+  /* 推动到行尾，避开标题 / 元信息文本。 */
+  margin-left: auto;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -133,21 +76,6 @@
 /* 等待用户确认权限：与「执行中」保持同一点位形态，用琥珀色区分，避免误认为仍在跑。 */
 .agent-session-item-dot.is-waiting {
   background: #faad14;
-}
-
-/* 删除按钮：默认隐藏，行 hover / 键盘聚焦时出现（避免列表过于嘈杂）。 */
-.agent-session-item-delete {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.agent-session-row:hover .agent-session-item-delete,
-.agent-session-item-delete:focus-visible {
-  opacity: 1;
 }
 
 /* 作为纵向堆叠面板使用时，标题栏可点击折叠；折叠后只保留标题栏。 */
