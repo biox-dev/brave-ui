@@ -102,6 +102,20 @@ export const exportAnalysisNodesZipApi = (analysisNodeIds: string[]) => {
         );
 };
 
+/**
+ * 把单个分析节点的 OutputDirectory 内容拷贝到项目导出目录下，再打包成 zip 以附件形式下载。
+ */
+export const exportAnalysisNodeZipApi = (analysisNodeId: string) => {
+	return http.post<Blob>(
+		`/analysis/node/${encodeURIComponent(analysisNodeId)}/export-zip`,
+		{},
+		{
+			responseType: "blob",
+			timeout: ANALYSIS_NODE_EXPORT_TIMEOUT,
+		}
+	);
+};
+
 export interface AnalysisNodeFingerprintResponse {
 	analysis_node_id: string;
 	db_script_md5: string;

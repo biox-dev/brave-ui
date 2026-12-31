@@ -1,13 +1,14 @@
 import { Button, Card, Flex, Popconfirm, Skeleton, Space, Tag, Tooltip, Typography } from "antd";
 import axios from "axios";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
-import { CloseOutlined, ControlOutlined, EditOutlined, ExportOutlined, RedoOutlined } from "@ant-design/icons";
+import { CloseOutlined, ControlOutlined, DownloadOutlined, EditOutlined, ExportOutlined, RedoOutlined } from "@ant-design/icons";
 import AISummaryPanel from "@/components/ai-summary/ai-summary-panel";
 import AskAgentButton from "@/components/layout-sider/common/ask-agent-button";
 import ViewResolver from "@/core/ui-renderer/ViewResolver";
 import type { ViewRenderProps } from "@/core/component-registry/registry-types";
 import { invoke } from "@/core/ui-system/invokeV2";
 import { runAnalysisNodeApi, stopAnalysisNodeApi } from "@/api/analysisv1";
+import { exportAnalysisNodeZipApi } from "@/api/analysis";
 import { useGlobalMessage } from "@/hooks/useGlobalMessage";
 import { useRouteView } from "@/hooks/useRouteView";
 import type { AnalysisNodeReportView } from "@/routes/route-view";
@@ -43,6 +44,21 @@ const statusColorMap: Record<string, string> = {
     running: "processing",
     pending: "default",
     skipped: "warning",
+};
+
+/** 从 Content-Disposition 中解析下载文件名（兼容 filename* 与 filename）。 */
+const parseContentDispositionFilename = (disposition?: string): string | undefined => {
+    if (!disposition) return undefined;
+    const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1]);
+        } catch {
+            // ignore malformed encoding and fall back to plain filename
+        }
+    }
+    const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+    return plainMatch?.[1];
 };
 
 // 底部结果区可切换的视图：运行结果 / 脚本代码 / 编辑脚本 / 节点参数（都通过 ViewResolver 内联渲染）。
@@ -97,6 +113,7 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     // 参数面板开关：页面显式声明编辑目标（当前分析节点），面板在右侧停靠。
     // 不再依赖全局 rightPanelCollapsed / sideView。
     const [paramsOpen, setParamsOpen] = useState(false)
+    const [exportingZip, setExportingZip] = useState(false);
 
     // 优先用详情接口返回的节点 id，详情未加载完时回退到路由传入的 id。
     // AskAgentButton 会把它作为 @analysis_node:<id> 引用插进 Agent 输入框（面板未打开时自动切过去），
@@ -198,6 +215,40 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
     // /analysis/node/stop/null 这类无效地址（按钮看起来有反应，实际什么也没停）。
     const nodeId = String(selectedSampleDetail.node?.id ?? analysis_node_id ?? "");
     const scriptId = selectedSampleDetail.node?.script_id;
+
+    // 导出当前节点 OutputDirectory 的内容（后端拷贝到项目导出目录并打包 zip）。
+    const handleExportZip = async () => {
+        if (!nodeId) {
+            message.error("Analysis node id is missing");
+            return;
+        }
+        setExportingZip(true);
+        try {
+            const response = await exportAnalysisNodeZipApi(nodeId);
+            const blob =
+                response.data instanceof Blob
+                    ? response.data
+                    : new Blob([response.data as unknown as BlobPart], { type: "application/zip" });
+            const disposition = (response.headers as unknown as Record<string, string | undefined>)?.[
+                "content-disposition"
+            ];
+            const filename =
+                parseContentDispositionFilename(disposition) || `analysis-node-export-${Date.now()}.zip`;
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            message.success("Analysis node exported");
+        } catch {
+            // 错误提示已由 http 响应拦截器统一弹出
+        } finally {
+            setExportingZip(false);
+        }
+    };
 
     // 结果区视图参数：view 与 props 一起由 resultView 决定，用 switch 代替嵌套三元，
     // 新增视图时只要补一个 case。所有视图共用底部同一个 ViewResolver。
@@ -304,6 +355,21 @@ const AnalysisNodeDetails: FC<AnalysisNodeDetailsProps> = ({ analysis_node_id, v
                                         `AnalysisNode-${agentRefNodeId}`
                                     }
                                 />
+                            </span>
+                        </Tooltip>
+
+                        {/* 导出当前节点输出目录为 zip 下载（后端生成在项目导出目录下）。 */}
+                        <Tooltip title="Download output as zip">
+                            <span>
+                                <Button
+                                    size="small"
+                                    icon={<DownloadOutlined />}
+                                    loading={exportingZip}
+                                    disabled={!nodeId || exportingZip}
+                                    onClick={handleExportZip}
+                                >
+                                    Download
+                                </Button>
                             </span>
                         </Tooltip>
 
