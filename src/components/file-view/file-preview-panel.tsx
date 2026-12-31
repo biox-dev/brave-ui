@@ -10,6 +10,7 @@ import {
 } from "@ant-design/icons";
 import {
 	previewFileByFileIDApi,
+	previewFileRawByFileIDApi,
 	type FilePreviewResponse,
 	type FilePreviewTreeNode,
 	type PreviewFileInfo,
@@ -37,7 +38,7 @@ const formatBytes = (size?: number): string => {
 	return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 };
 
-const extractErrorMessage = (error: any): string => {
+const extractErrorMessage = (error: any, fallback = "Failed to load file preview"): string => {
 	const data = error?.response?.data;
 	const candidates = [data?.error?.message, data?.message, data?.detail, error?.message];
 	for (const candidate of candidates) {
@@ -45,7 +46,7 @@ const extractErrorMessage = (error: any): string => {
 			return candidate;
 		}
 	}
-	return "Failed to load file preview";
+	return fallback;
 };
 
 type TableRow = { key: number; cells: string[] };
@@ -76,7 +77,9 @@ export interface FilePreviewPanelProps {
  *
  * 后端不再返回表格模型：表格类文件返回分隔文本（xlsx 由后端转 TSV），
  * 这里解析后交给 antd Table 展示；文本类文件直接显示原始文本；二进制格式
- * 只展示「无法预览」提示。组件同时被路由页与会话页右侧标签复用。
+ * 只展示「无法预览」提示；图片（png/jpg/...）与 PDF 再从 `/file/preview/raw`
+ * 拉原始字节流，分别交给 `<img>` 与内嵌 PDF 阅读器渲染。组件同时被路由页与
+ * 会话页右侧标签复用。
  */
 const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 	fileId,
@@ -91,6 +94,12 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 	const [error, setError] = useState<string | null>(null);
 	const [preview, setPreview] = useState<FilePreviewResponse | null>(null);
 	const [reloadToken, setReloadToken] = useState(0);
+	// 图片 / PDF 的原始字节流：objectURL 与加载 / 错误状态（JSON 预览只返回 kind + mime）。
+	const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+	const [mediaLoading, setMediaLoading] = useState(false);
+	const [mediaError, setMediaError] = useState<string | null>(null);
+	// 浏览器无法解码的图片（如 tiff）在 <img> onError 时退化成提示。
+	const [mediaRenderError, setMediaRenderError] = useState(false);
 
 	// 用 ref 持有回调，避免调用方传入内联函数时触发重复请求。
 	const onFileLoadedRef = useRef(onFileLoaded);
@@ -110,8 +119,8 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 
 	// 把加载状态与预览结果同步给外部（标题栏放在页面侧时使用）。
 	useEffect(() => {
-		onLoadingChangeRef.current?.(loading);
-	}, [loading]);
+		onLoadingChangeRef.current?.(loading || mediaLoading);
+	}, [loading, mediaLoading]);
 
 	useEffect(() => {
 		onPreviewLoadedRef.current?.(preview);
@@ -152,6 +161,53 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 	}, [resolvedFileId, reloadToken, reloadKey]);
 
 	const reload = useCallback(() => setReloadToken((token) => token + 1), []);
+
+	const isMediaPreview = preview?.kind === "image" || preview?.kind === "pdf";
+	const mediaMime = preview?.mime;
+
+	// 图片 / PDF：JSON 预览拿到 kind 后再拉一次原始字节流，转成 objectURL 交给 <img> / <iframe>。
+	// 卸载或切换文件时 revoke，避免 objectURL 泄漏。
+	useEffect(() => {
+		setMediaRenderError(false);
+
+		if (!isMediaPreview || !resolvedFileId) {
+			setMediaUrl(null);
+			setMediaError(null);
+			setMediaLoading(false);
+			return;
+		}
+
+		let cancelled = false;
+		let objectUrl: string | null = null;
+		setMediaUrl(null);
+		setMediaError(null);
+		setMediaLoading(true);
+
+		previewFileRawByFileIDApi({ id: resolvedFileId })
+			.then((response) => {
+				if (cancelled) return;
+				const blob =
+					response.data instanceof Blob
+						? response.data
+						: new Blob([response.data as unknown as BlobPart], { type: mediaMime });
+				objectUrl = URL.createObjectURL(blob);
+				setMediaUrl(objectUrl);
+			})
+			.catch((err) => {
+				if (cancelled) return;
+				setMediaUrl(null);
+				// http 响应拦截器已把错误体归一化成对象，直接复用统一提取。
+				setMediaError(extractErrorMessage(err, "Failed to load file"));
+			})
+			.finally(() => {
+				if (!cancelled) setMediaLoading(false);
+			});
+
+		return () => {
+			cancelled = true;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	}, [isMediaPreview, resolvedFileId, mediaMime, reloadToken, reloadKey]);
 
 	const table = useMemo(() => {
 		if (preview?.kind !== "table") {
@@ -267,6 +323,48 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 		if (!preview) {
 			return null;
 		}
+		if (preview.kind === "image" || preview.kind === "pdf") {
+			if (mediaLoading) {
+				return <Skeleton active paragraph={{ rows: 6 }} />;
+			}
+			if (mediaError) {
+				return (
+					<Alert
+						type="error"
+						showIcon
+						message="Failed to load file"
+						description={mediaError}
+						action={
+							<Button size="small" onClick={reload}>
+								Retry
+							</Button>
+						}
+					/>
+				);
+			}
+			if (!mediaUrl) {
+				return null;
+			}
+			if (preview.kind === "pdf") {
+				// 交给浏览器内置 PDF 阅读器（Chrome / Edge / Firefox 均支持 blob URL）。
+				return <iframe className="file-preview-pdf" title={fileName} src={mediaUrl} />;
+			}
+			if (mediaRenderError) {
+				return (
+					<Alert
+						type="warning"
+						showIcon
+						message="无法在浏览器中显示该图片"
+						description={`格式：${preview.format || preview.mime || "unknown"}，可下载后在本地查看。`}
+					/>
+				);
+			}
+			return (
+				<div className="file-preview-image">
+					<img src={mediaUrl} alt={fileName} onError={() => setMediaRenderError(true)} />
+				</div>
+			);
+		}
 		if (preview.kind === "binary") {
 			return (
 				<Alert
@@ -330,6 +428,8 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 	};
 
 	const truncated = preview?.truncated || textTooLarge;
+	// PDF 预览占满整个内容区（去掉 body 的 padding，交给内置阅读器自己滚动）。
+	const isPdfPreview = preview?.kind === "pdf";
 
 	return (
 		<div className={`file-preview-panel${showHeader ? "" : " is-headerless"}`}>
@@ -350,7 +450,7 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 								<Button
 									size="small"
 									icon={<ReloadOutlined />}
-									loading={loading}
+									loading={loading || mediaLoading}
 									onClick={reload}
 								/>
 							</Tooltip>
@@ -358,9 +458,10 @@ const FilePreviewPanel: FC<FilePreviewPanelProps> = ({
 					</Flex>
 				</div>
 			) : null}
-			<div className="file-preview-panel-body">
+			<div className={`file-preview-panel-body${isPdfPreview ? " is-pdf" : ""}`}>
 				{/* 提示文本放进滚动区，避免它把标题栏高度撑得不固定。 */}
-				{preview?.message && preview.kind !== "binary" ? (
+				{/* 图片 / PDF 的 message 是给纯文本消费方（Agent get_file）的说明，UI 上不重复提示。 */}
+				{preview?.message && preview.kind !== "binary" && preview.kind !== "image" && preview.kind !== "pdf" ? (
 					<Alert className="file-preview-note" type="info" showIcon message={preview.message} />
 				) : null}
 				{renderContent()}

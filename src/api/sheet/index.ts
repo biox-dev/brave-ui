@@ -21,9 +21,11 @@ export interface PreviewFileInfo {
  * - table：返回分隔文本，由前端解析成表格（csv/tsv，xlsx 由后端转 TSV）；
  * - text：返回原始文本（fasta/gff/md/json/...）；
  * - binary：无法在线预览（gz/rds/bam/...）；
- * - tree：path 是目录，`tree` 返回目录树，由前端渲染文件树。
+ * - tree：path 是目录，`tree` 返回目录树，由前端渲染文件树；
+ * - image：图片（png/jpg/jpeg/gif/bmp/webp/avif/ico/tif/tiff），前端从 `/file/preview/raw` 取原始字节渲染；
+ * - pdf：PDF 文档，前端从 `/file/preview/raw` 取原始字节用内嵌阅读器渲染。
  */
-export type FilePreviewKind = "table" | "text" | "binary" | "tree";
+export type FilePreviewKind = "table" | "text" | "binary" | "tree" | "image" | "pdf";
 
 /** 目录预览的树节点（kind = tree）。 */
 export interface FilePreviewTreeNode {
@@ -48,6 +50,8 @@ export interface FilePreviewResponse {
 	/** table 类型的分隔符，例如 "," 或 "\t"。 */
 	delimiter?: string;
 	content?: string;
+	/** kind = image / pdf 时的 MIME 类型，例如 image/png、application/pdf。 */
+	mime?: string;
 	/** kind = tree 时的目录树。 */
 	tree?: FilePreviewTreeNode[];
 	truncated: boolean;
@@ -58,5 +62,15 @@ export interface FilePreviewResponse {
 
 export const previewFileByFileIDApi = (params: { id: string }) => {
 	return http.get<FilePreviewResponse>("/file/preview", { params });
+};
+
+/**
+ * 读取图片 / PDF 的原始字节流（仅白名单格式才会返回）。
+ *
+ * 用 responseType=blob 走 axios 是为了带上 Authorization 请求头：
+ * `<img>` / `<iframe>` 的 src 无法附加请求头，只能先用 XHR 取回 Blob 再生成 objectURL。
+ */
+export const previewFileRawByFileIDApi = (params: { id: string }) => {
+	return http.get<Blob>("/file/preview/raw", { params, responseType: "blob" });
 };
 
