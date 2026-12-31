@@ -120,9 +120,9 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
-/** 悬停标题时展示的模板详情卡片。 */
+/** 悬停标题时展示的模板详情卡片（高度固定，超出时内部滚动）。 */
 const ContainerTemplateDetailCard = ({ item }: { item: ContainerTemplateItem }) => (
-  <div style={{ width: 360 }}>
+  <div style={{ width: 360, height: 360, overflowY: "auto", overflowX: "hidden" }}>
     <Descriptions
       size="small"
       column={1}
